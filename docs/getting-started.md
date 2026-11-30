@@ -112,6 +112,14 @@ Copy (or symlink) each skill folder into the harness's skills directory.
 Symlinks stay updated on `git pull`. Agents running in separate processes or
 containers each need their own copy of their skill, including its `scripts/` folder.
 
+### Network and transport
+
+The skills do not depend on how the agents reach each other: a broadcast channel, a full
+mesh and a star (the agents reach each other only through a central agent, the initiator
+for instance) all work with the same two skills. In a star, the centre passes `--relay` to
+the initiator script and `forward`s each message it receives. See
+[CONCORD — Network and transport](protocols/concord/index.md#network-and-transport).
+
 ## Agents whose code you control
 
 Frameworks such as LangChain, Google ADK, and others support agentskills-compatible

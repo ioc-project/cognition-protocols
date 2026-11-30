@@ -124,19 +124,27 @@ and is an empirical question.
     that the decision is correct. Where a ground truth exists, correctness must be
     reported alongside certification.
 
-## Communication regimes
+## Network and transport
 
-The communication graph is determined by the MAS design, and the protocol operates
-on whatever graph is given.
+CONCORD does not depend on a particular network. It asks only that every message an
+agent sends reaches every other agent of the run. A **broadcast channel** does that
+directly: a [SLIM](https://github.com/agntcy/slim) group session, a Slack or Webex channel, or a shared chat room where every
+agent posts and reads. So does a **full mesh**, where each agent has a link to every other
+one and sends each message on all of them, for example direct A2A connections between all
+the agents. In a **star**, the agents are linked only to one central agent, the centre, which passes
+each message on to the others. This is the case when the agents can reach only the initiator, for
+example when it is the one that opens a connection to each of them.
 
-On a **group channel**, every agent receives every exchange directly. On a
-**predefined workflow**, scores traverse the paths the MAS already provides,
-relaying through the agents that connect the remainder. Both regimes reach the same
-certified outcome and converge in the same number of accepted moves; they differ in
-hop count and message volume.
+The agents use the same two skills in all three shapes, and the shape does not change how a
+run works or how it ends. It changes only how many messages travel and what happens when
+the network fails: in a star, the agents are cut off from each other if the centre stops.
 
-Where the graph does not connect the whole negotiating set, the certificate is
-narrowed to the subset it covers, and the uncovered agents are reported as unknown.
+If the agents cannot reach each other directly, the initiator can act as the centre of a
+star and relay their messages: it runs the initiator script with `--relay <agents>` and passes
+each message it receives through `forward`. A centre that does not forward leaves the agents
+without each other's messages, and the run ends `ABORTED` on the timers. The network is
+defined in [Transport](https://github.com/ioc-project/cognition-protocols/blob/main/protocols/concord/spec/CONCORD-SPEC.md#transport)
+in the specification.
 
 ## Worked example
 

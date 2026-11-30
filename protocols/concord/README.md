@@ -2,6 +2,13 @@
 
 Skills (`skills/`) and metrics (`mce-metrics/`) for the CONCORD protocol.
 
+## Network and transport
+
+The skills do not depend on the network between the agents: a broadcast channel, a full mesh or a star all work with the same two
+skills. In a star the centre runs the initiator command with `--relay a,b,...` and passes each message through `forward`. See
+[Network and transport](../../docs/protocols/concord/index.md#network-and-transport) for an example of each, and
+[Transport](spec/CONCORD-SPEC.md#transport) in the specification.
+
 ## Shared code
 
 The protocol's code lives in the Rust crate [`ioc-concord-rs`](../../packages/ioc-concord-rs), which has an API for other languages
