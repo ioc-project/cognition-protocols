@@ -84,7 +84,7 @@ outcome and has no winner. An agent whose run had already ended keeps its outcom
   enum, and nothing else is accepted); `--format` for the open format; `--schema` for a full JSON Schema (a `pattern`, a `minLength`,
   a `maxLength`). Exactly one of the three.
 - `--x-reject` and `--x-ideal`: outcome states ("error rate returns to 0"), never proposals or mechanisms.
-- `--satisfaction-threshold`: the bar the outcome must genuinely meet, not a level you are sure is reachable. If it is lower than
+- `--satisfaction-threshold`: the bar the outcome must actually meet, not a level you are sure is reachable. If it is lower than
   what the agents reach on their own proposals, the run ends with no negotiation at all. It never changes during the run.
 
 ## The centre of a star
@@ -93,7 +93,12 @@ When the agents reach each other only through you, add `--relay a,b,...` (the sp
 For each message from a spoke: first `forward --from <spoke>`, and deliver what it prints (`FORWARD to:`) to the other spokes
 exactly as printed; then pass the message to `receive`. What you send yourself (`SEND to:`) goes to every spoke. If you also take
 part, `forward` is in this script and `receive` in the receiver script. A centre that does not forward leaves the spokes without each
-other's messages, and the run does not end.
+other's messages, and the run ends `ABORTED` on the timers.
+
+The protocol and the skills are the same in every topology (a broadcast channel, a full mesh or a star); only the centre of a star uses
+`--relay` and `forward`. Transport is defined in the specification, `Transport` section
+(<https://github.com/ioc-project/cognition-protocols/blob/main/protocols/concord/spec/CONCORD-SPEC.md#transport>), with an example
+of each topology at <https://ioc-project.github.io/cognition-protocols/protocols/concord/topologies/>.
 
 ## What a note means
 

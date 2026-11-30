@@ -2,6 +2,13 @@
 
 Skills (`skills/`) and metrics (`mce-metrics/`) for the CONCORD protocol.
 
+## Network topologies
+
+The skills do not depend on the network between the agents: a broadcast channel, a full mesh or a star all work with the same two
+skills. In a star the centre runs the initiator command with `--relay a,b,...` and passes each message through `forward`. See
+[Network topologies](../../docs/protocols/concord/topologies.md) for an example of each, and
+[Transport](spec/CONCORD-SPEC.md#transport) in the specification.
+
 ## Shared code
 
 The protocol's code lives in the [`ioc-concord`](../../packages/ioc-concord) library (`packages/ioc-concord`). What the two skills
