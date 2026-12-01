@@ -126,17 +126,15 @@ and is an empirical question.
 
 ## Communication regimes
 
-The communication graph is determined by the MAS design, and the protocol operates
-on whatever graph is given.
+CONCORD does not depend on a particular network. It asks only that every message an
+agent sends reaches every other agent of the run. A **broadcast channel** and a **full
+mesh** do that directly. In a **star**, the agents reach each other through one central
+agent, which passes each message on to the other spokes. The same two skills apply in all
+three, and the certified outcome does not depend on the shape of the network; only hop
+count, message volume and where a failure cuts the agents off do.
 
-On a **group channel**, every agent receives every exchange directly. On a
-**predefined workflow**, scores traverse the paths the MAS already provides,
-relaying through the agents that connect the remainder. Both regimes reach the same
-certified outcome and converge in the same number of accepted moves; they differ in
-hop count and message volume.
-
-Where the graph does not connect the whole negotiating set, the certificate is
-narrowed to the subset it covers, and the uncovered agents are reported as unknown.
+See [Network topologies](topologies.md) for what the operator provides in each, with an
+example for the star.
 
 ## Worked example
 
@@ -190,5 +188,6 @@ Cisco, October 2026.
 - [Getting Started](../../getting-started.md) — how to add CONCORD to an existing multi-agent system
 - [Configuration](configuration.md) — the two user-level inputs CONCORD takes at runtime
 - [Specification](specification.md) — formal protocol definition in W3C ReSpec format
+- [Network topologies](topologies.md) — broadcast channel, full mesh and star: what changes for the operator
 - [A2A Binding](a2a-binding.md) — how to expose and run CONCORD over the Agent-to-Agent protocol
 - [Evaluation](../../evaluation/concord.md) — measured results across 350 runs: compliance, correctness, cost, and threshold calibration

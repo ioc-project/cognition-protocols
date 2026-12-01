@@ -48,7 +48,7 @@ Every output starts with `STATUS:` and ends with a `NEXT:` line that gives the e
 `NEXT:` says, and nothing else. In short:
 
 - `ANSWER`: a `TASK` is due. Decide from your own role, and pass the JSON it describes to `answer`.
-- `SEND`: send each `SEND to:` block, exactly as printed and without that line, to the agents it names, before
+- `SEND`: send each `SEND to:` block, exactly as printed and without that line, to the agents it names (in a star, hand it to the centre alone), before
   anything else: before you read or pass on any new message, and also when the block is a resend. Then do what
   `NEXT:` says (an answer, or the next message).
 - `WAIT`: nothing is due. Send nothing, and stop: end your turn. A message that arrives, or `wait` returning,
