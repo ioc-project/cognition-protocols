@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "protocols/accord/skills/**"
+      - "protocols/accord/tests/**"
       - "packages/ioc-accord/**"
       - "tools/**"
       - ".github/workflows/accord-tests.yaml"
@@ -36,3 +37,6 @@ jobs:
 
       - name: Library, as imported and as bundled in each script
         run: python -m pytest packages/ioc-accord/tests -q
+
+      - name: Scripts
+        run: python -m pytest protocols/accord/tests -q

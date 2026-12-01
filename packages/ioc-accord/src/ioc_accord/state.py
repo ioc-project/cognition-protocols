@@ -35,6 +35,18 @@ def resolve_state_path(path: str) -> str:
     return str(state_dir / f"{p.stem}-{suffix}{p.suffix}")
 
 
+def mint_state_id() -> str:
+    """The session id carried by every phase message.
+
+    Random by default. Under ACCORD_RUN_KEY it is derived from the run key, for the same reason `resolve_state_path`
+    is: a record/replay pair must produce byte-identical messages, or the ids embedded in them split the LLM cache.
+    """
+    run_key = os.environ.get("ACCORD_RUN_KEY")
+    if not run_key:
+        return uuid.uuid4().hex[:8]
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"{run_key}:state_id").hex[:8]
+
+
 def blank_state() -> dict:
     return {
         "specialists": [], "key_terms": [], "action_tool": "", "coverage_warnings": [],
@@ -63,5 +75,5 @@ def new_session(specialists: list[str], key_terms: list[str], action_tool: str =
     st["action_tool"] = action_tool or ""
     if task.strip():
         st["task"] = task.strip()
-        st["state_id"] = uuid.uuid4().hex[:8]
+        st["state_id"] = mint_state_id()
     return st

@@ -26,6 +26,7 @@ def _bundle_tool():
 
 bundle_tool = _bundle_tool()
 CONFIG = tomllib.loads((ROOT / "tools" / "bundle.toml").read_text())
+# Only this library's blocks: the other libraries of the config (the CLI of the scripts) build on this one.
 LIBS = [lib for lib in CONFIG["library"] if lib["name"] == LIBRARY]
 
 
