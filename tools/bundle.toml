@@ -32,3 +32,12 @@ modules = ["out", "lock", "session", "commands"]
 [[library.target]]
 file = "protocols/concord/skills/concord-initiator/scripts/concord_initiator.py"
 modules = ["out", "lock", "session", "commands"]
+
+[[library]]
+name = "ioc_accord"
+path = "packages/ioc-accord"
+# No `ref` yet: the scripts carry the library as it is on disk, until a release of it is on main to pin them to.
+
+[[library.target]]
+file = "protocols/accord/skills/accord-initiator/scripts/accord_initiator.py"
+modules = ["errors", "similarity", "ingest", "engine", "wire", "state", "store", "flow"]

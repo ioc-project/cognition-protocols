@@ -40,6 +40,13 @@ test-scripts:
 # Run all the CONCORD tests (not the sync check: that is `just check-sync`)
 test-concord: test-bundler test-lib test-cli test-scripts
 
-# Run the ACCORD tests: the initiator script, against the recorded transcripts
-test-accord:
+# Test the ioc-accord library as it is on disk, as imported and as bundled
+test-accord-lib:
+    uv run --directory packages/ioc-accord pytest -q -p no:cacheprovider
+
+# Test the ACCORD skill scripts as they are checked in, against the recorded transcripts
+test-accord-scripts:
     uv run --no-project --with pytest python -m pytest protocols/accord/tests -q -p no:cacheprovider
+
+# Run all the ACCORD tests (not the sync check: that is `just check-sync`)
+test-accord: test-bundler test-accord-lib test-accord-scripts
