@@ -63,7 +63,7 @@ jobs:
           name="$(basename "${{ matrix.path }}")"
           version="$(jq -r --arg path "${{ matrix.path }}" '.[$path]' .github/release-manifest.json)"
           tag="${name}-v${version}"
-          zip -r "${name}.zip" "${{ matrix.path }}"
+          (cd "$(dirname "${{ matrix.path }}")" && zip -r "${GITHUB_WORKSPACE}/${name}.zip" "${name}")
           gh release upload "$tag" "${name}.zip" --clobber
 
   update-ai-catalog:
