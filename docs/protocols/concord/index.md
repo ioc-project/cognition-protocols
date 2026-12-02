@@ -78,6 +78,8 @@ From round 2 onward exactly one new candidate appears per round, authored by the
 
 ![CONCORD on a three-agent decision](../../assets/diagrams/l9-concord-round.png)
 
+<iframe src="animations/concord-v010/index.html" class="concord-anim-frame" title="CONCORD v0.1.0 Initiator-driven hub walkthrough" frameborder="0"></iframe>
+
 The satisfaction floor is fixed for the duration of a run and does not relax when it
 binds. Where no outcome clears the floor, the protocol returns the shortfall rather
 than lowering the threshold, leaving the decision to adjust it with the operator.
@@ -134,6 +136,26 @@ On a **group channel**, every agent receives every exchange directly. On a
 relaying through the agents that connect the remainder. Both regimes reach the same
 certified outcome and converge in the same number of accepted moves; they differ in
 hop count and message volume.
+
+### Star relay
+
+The Initiator acts as a mechanical forwarder — it fires one `concord-init` and then
+relays every subsequent message without any semantic processing. Any agent can start
+the run; the relay topology is unchanged regardless of which agent sends `concord-init`.
+
+<iframe src="animations/v030-relay-init/index.html" class="concord-anim-frame" title="v0.3.0 star relay — Initiator starts" frameborder="0"></iframe>
+
+<iframe src="animations/v030-relay-specialist/index.html" class="concord-anim-frame" title="v0.3.0 star relay — Specialist starts" frameborder="0"></iframe>
+
+### Full mesh
+
+Every agent can send directly to every other agent. The first specialist to broadcast
+`concord-result` closes the run; the Initiator is present on the mesh but passive
+after sending `concord-init` (or throughout, when a specialist starts the run).
+
+<iframe src="animations/v030-broadcast-init/index.html" class="concord-anim-frame" title="v0.3.0 full mesh — Initiator starts" frameborder="0"></iframe>
+
+<iframe src="animations/v030-broadcast-specialist/index.html" class="concord-anim-frame" title="v0.3.0 full mesh — Specialist starts" frameborder="0"></iframe>
 
 Where the graph does not connect the whole negotiating set, the certificate is
 narrowed to the subset it covers, and the uncovered agents are reported as unknown.
