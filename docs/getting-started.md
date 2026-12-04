@@ -87,7 +87,7 @@ answer when another starts it.
     Then pull and install a skill. Skills are distributed as zip archives, so unzip after pulling:
 
     ```bash
-    ai-catalog pull urn:air:ioc-project:skill:concord-initiator -o /tmp/skill-download/
+    ai-catalog pull urn:air:ioc-project.github.io:concord-initiator:skill -o /tmp/skill-download/
     unzip /tmp/skill-download/concord-initiator.zip -d /tmp/skill-download/
     mv /tmp/skill-download/concord-initiator ~/.claude/skills/
     ```

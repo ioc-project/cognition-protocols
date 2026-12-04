@@ -121,7 +121,7 @@ jobs:
                   continue
 
               name = Path(skill_path).name
-              identifier = f"urn:air:ioc-project:skill:{name}"
+              identifier = f"urn:air:ioc-project.github.io:{name}:skill"
 
               if (identifier, version) in existing:
                   continue
