@@ -612,3 +612,66 @@ pub fn refusal_text(text: String, repeats: u32) -> String {
 pub fn settled(error: ConcordError) -> bool {
     guidance::settled(&error.into())
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// the command
+// ---------------------------------------------------------------------------------------------------------------------------
+
+/// What `cli_initiator` or `cli_receiver` printed, and its exit code.
+#[cfg(feature = "cli")]
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CliOutput {
+    pub stdout: String,
+    pub stderr: String,
+    pub code: i32,
+}
+
+/// The command a command line runs.
+#[cfg(feature = "cli")]
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CliCommand {
+    /// `receive`, `answer`, `wait`, ...: the command as the arguments name it (not an option value that spells a command).
+    pub name: String,
+    /// Whether the command reads text on its standard input.
+    pub reads_input: bool,
+}
+
+#[cfg(feature = "cli")]
+impl From<crate::cli::Command> for CliCommand {
+    fn from(c: crate::cli::Command) -> Self {
+        CliCommand { name: c.name, reads_input: c.reads_input }
+    }
+}
+
+/// The command `ioc-concord-initiator <args>` runs, or None when the arguments are not a command line. A caller that wants to stay
+/// interruptible while it waits for the standard input reads it itself, when `reads_input`, and passes it to `cli_initiator`.
+#[cfg(feature = "cli")]
+#[uniffi::export]
+pub fn cli_initiator_command(args: Vec<String>) -> Option<CliCommand> {
+    crate::cli::initiator_command(&args).map(Into::into)
+}
+
+/// The command `ioc-concord-receiver <args>` runs, as `cli_initiator_command` says it for the other command.
+#[cfg(feature = "cli")]
+#[uniffi::export]
+pub fn cli_receiver_command(args: Vec<String>) -> Option<CliCommand> {
+    crate::cli::receiver_command(&args).map(Into::into)
+}
+
+/// Run `ioc-concord-initiator <args>` (see `crate::cli`) with the working folder and the environment of the process. `stdin` is the text
+/// it reads (`receive`, `answer`, `forward`), read by the caller: None when there is none (closed, or a terminal). The caller prints what
+/// comes back and exits with the code.
+#[cfg(feature = "cli")]
+#[uniffi::export]
+pub fn cli_initiator(args: Vec<String>, stdin: Option<Vec<u8>>) -> CliOutput {
+    let output = crate::cli::initiator(&args, &mut crate::cli::Context::with_bytes(stdin));
+    CliOutput { stdout: output.stdout, stderr: output.stderr, code: output.code }
+}
+
+/// Run `ioc-concord-receiver <args>`, as `cli_initiator` does for the other command.
+#[cfg(feature = "cli")]
+#[uniffi::export]
+pub fn cli_receiver(args: Vec<String>, stdin: Option<Vec<u8>>) -> CliOutput {
+    let output = crate::cli::receiver(&args, &mut crate::cli::Context::with_bytes(stdin));
+    CliOutput { stdout: output.stdout, stderr: output.stderr, code: output.code }
+}
