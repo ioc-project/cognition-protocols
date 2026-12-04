@@ -93,12 +93,29 @@ The barrier at the end of each phase is strict: the initiator does not advance u
 
 ## Message Schemas
 
+### Session and Integrity Attributes
+
+Every initiator-sent message and every specialist reply carries two attributes on its root element.
+
+| Attribute | Meaning |
+|---|---|
+| `state` | 8-char lowercase hex session identifier, minted at `$ACCORD init` |
+| `check` | First 8 lowercase hex characters of the SHA-256 of the canonical message text |
+
+**`state`** is the session ID printed by `$ACCORD init`. All messages in a session carry the same value. A message whose `state` does not match the recipient's current session is not recorded.
+
+**`check`** is computed from the canonical text of the message: the message text exactly as sent, with (1) the `check` attribute removed — `check="…"` with its double quotes and the preceding space — (2) each run of whitespace in a text node collapsed to one space and leading/trailing whitespace trimmed; a text node containing only whitespace is removed; (3) the result encoded as UTF-8. The author computes the check before sending; the receiver verifies it before recording. A message that fails its check is refused on first attempt and recorded as a defect on the second. Code computes and verifies the check; agents never do so by hand.
+
+`<accord-contract-ack/>` carries `state` and `check` over its self-closing canonical text.
+
+---
+
 ### `<accord-convene>` — Initiator → all specialists
 
 Establishes the participant set and collects agent capabilities.
 
 ```xml
-<accord-convene>
+<accord-convene state="a1b2c3d4" check="e5f6a7b8">
   <context>task description and context</context>
 </accord-convene>
 ```
@@ -106,7 +123,7 @@ Establishes the participant set and collects agent capabilities.
 #### `<accord-convene-reply>` — Specialist → Initiator
 
 ```xml
-<accord-convene-reply>
+<accord-convene-reply state="a1b2c3d4" check="1b2c3d4e">
   <roles>
     <role>your role in this task — e.g. telemetry analyst, db specialist</role>
   </roles>
@@ -131,7 +148,7 @@ Builds the shared statement of the task.
 **Round 1** (empty frame additions):
 
 ```xml
-<accord-frame round="1">
+<accord-frame state="a1b2c3d4" check="e5f6a7b8" round="1">
   <context>task description and context</context>
   <frame-additions/>
 </accord-frame>
@@ -140,7 +157,7 @@ Builds the shared statement of the task.
 **Round 2 and 3** (lists atoms merged since the previous exchange):
 
 ```xml
-<accord-frame round="2">
+<accord-frame state="a1b2c3d4" check="e5f6a7b8" round="2">
   <context>task description and context</context>
   <frame-additions>
     <atom type="objective">merged atom text added since your last reply</atom>
@@ -153,7 +170,7 @@ FRAME stops early when a round produces no new atoms, or after round 3.
 #### `<accord-frame-reply>` — Specialist → Initiator
 
 ```xml
-<accord-frame-reply>
+<accord-frame-reply state="a1b2c3d4" check="1b2c3d4e">
   <atoms>
     <atom type="objective|constraint|assumption|sub_goal|deliverable|required-knowledge">statement from your domain perspective</atom>
   </atoms>
@@ -178,7 +195,7 @@ Return `<atoms/>` if the accumulated frame already covers everything your domain
 Collects each specialist's working definition of each key term.
 
 ```xml
-<accord-ground>
+<accord-ground state="a1b2c3d4" check="e5f6a7b8">
   <context>task description and context</context>
   <key-terms>
     <term>term-name</term>
@@ -189,7 +206,7 @@ Collects each specialist's working definition of each key term.
 #### `<accord-ground-reply>` — Specialist → Initiator
 
 ```xml
-<accord-ground-reply>
+<accord-ground-reply state="a1b2c3d4" check="1b2c3d4e">
   <units>
     <unit term="term-name">unit or scale — e.g. "fraction 0–1", "ms", "not applicable"</unit>
   </units>
@@ -205,7 +222,7 @@ A `<unit>` element is required for every term in `<key-terms>`. Specialists repo
 Sent when GROUND produced terms whose variants fall in the near-match band `[SIM_CLARIFY, SIM_MERGE)` = `[0.55, 0.72)`. Only the agents whose definitions produced the near-match are addressed.
 
 ```xml
-<accord-clarify>
+<accord-clarify state="a1b2c3d4" check="e5f6a7b8">
   <context>task description and context</context>
   <ambiguous-pairs>
     <pair term="ambiguous-term">
@@ -219,7 +236,7 @@ Sent when GROUND produced terms whose variants fall in the near-match band `[SIM
 #### `<accord-clarify-reply>` — Specialist → Initiator
 
 ```xml
-<accord-clarify-reply>
+<accord-clarify-reply state="a1b2c3d4" check="1b2c3d4e">
   <units>
     <unit term="ambiguous-term">extended definition that distinguishes your usage from the other agent's — include a concrete example of when/how you apply this meaning</unit>
   </units>
@@ -235,7 +252,7 @@ Provide a `<unit>` element for every term in `<ambiguous-pairs>`. This is additi
 Establishes knowledge ownership and acceptance criteria. Sections are derived automatically from FRAME atoms by type.
 
 ```xml
-<accord-verify>
+<accord-verify state="a1b2c3d4" check="e5f6a7b8">
   <context>task description and context</context>
   <required-knowledge>
     <atom index="N">required-knowledge atom text from the Problem Frame</atom>
@@ -251,7 +268,7 @@ Establishes knowledge ownership and acceptance criteria. Sections are derived au
 #### `<accord-verify-reply>` — Specialist → Initiator
 
 ```xml
-<accord-verify-reply>
+<accord-verify-reply state="a1b2c3d4" check="1b2c3d4e">
   <holds>
     <item index="N"/>
   </holds>
@@ -271,7 +288,7 @@ Establishes knowledge ownership and acceptance criteria. Sections are derived au
 Distributes the locked Intent Contract to all specialists before the action tool is called. The element content is the full `LOCKED_INTENT_CONTRACT` JSON.
 
 ```xml
-<accord-contract>{"status": "INTENT-LOCKED", ...}</accord-contract>
+<accord-contract state="a1b2c3d4" check="e5f6a7b8">{"status": "INTENT-LOCKED", ...}</accord-contract>
 ```
 
 Specialists read the contract to find their acceptance checks (`verifiable_objective.checks` where `assigned_to` equals their agent ID), note any gaps in `verifiable_objective.uncovered`, and check for relevant unit conversions in `glossary`.
@@ -279,7 +296,7 @@ Specialists read the contract to find their acceptance checks (`verifiable_objec
 #### `<accord-contract-ack/>` — Specialist → Initiator
 
 ```xml
-<accord-contract-ack/>
+<accord-contract-ack state="a1b2c3d4" check="1b2c3d4e"/>
 ```
 
 ---
@@ -429,7 +446,7 @@ There is no failure termination before the contract is assembled. Missing replie
 7. **Never pass a manually assembled contract to specialists.** The contract is distributed by the DISTRIBUTE phase after `accord_initiator.py` assembles it.
 8. **If `accord_initiator.py` exits non-zero, stop and report the error.** Do not invent a subcommand, retry with a different argument shape, or silently fall back.
 9. **The protocol ends when all specialists have acknowledged `<accord-contract>`.** The initiator calls the action tool after all acknowledgements, even when `flagged_items` is non-empty; a written summary is not a substitute.
-10. **Pass each specialist's reply verbatim to `record-reply`.** A reply that was summarized or rewritten may fail XML parsing and be recorded as a defect.
+10. **Pass each specialist's reply verbatim to `record-reply`.** A reply that was summarized or rewritten will produce a wrong `check` value and be refused.
 
 ---
 
@@ -447,7 +464,7 @@ An implementation is conformant if it satisfies all MUST requirements below.
 
 ### Specialist
 
-1. The specialist MUST return XML matching the handler schema for each phase message; no preamble, no tools.
+1. The specialist MUST return XML matching the handler schema for each phase message, with the correct `state` and `check` attributes; no preamble, no tools.
 2. The specialist MUST NOT use data tools during the CONVENE, FRAME, GROUND, CLARIFY, and VERIFY phases.
 3. The specialist MUST report its actual capabilities, units, and holdings — not the ones it believes the initiator wants to see.
 4. The specialist MUST complete each acceptance check assigned to it in `verifiable_objective.checks`, using canonical units from the locked Glossary.
