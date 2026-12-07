@@ -254,6 +254,8 @@ jobs:
   release-plz-pr:
     name: release-plz release-pr
     needs: release-plz-release
+    # the release PR is opened also when the release fails (before the trusted publisher of a new crate is set up), as protocols/RELEASE.md says
+    if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: read
