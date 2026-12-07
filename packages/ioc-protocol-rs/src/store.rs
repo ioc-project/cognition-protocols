@@ -164,6 +164,16 @@ mod tests {
     }
 
     #[test]
+    fn a_number_is_read_as_exactly_as_it_was_written() {
+        // halfway between 1.0 and the next double, which reads as 1.0 (ties to even); a parser without `float_roundtrip` reads the next one
+        let halfway = "1.00000000000000011102230246251565404236316680908203125";
+        let state = JsonCodec.decode(&format!("{{\"t\": {halfway}}}")).unwrap();
+        assert_eq!(state["t"].as_f64(), Some(1.0));
+        let again = JsonCodec.decode(&JsonCodec.encode(&state).unwrap()).unwrap();
+        assert_eq!(again, state);
+    }
+
+    #[test]
     fn an_error_says_what_happened_and_whether_nothing_was_saved() {
         let e = StoreError::new(StoreErrorKind::Missing, "nothing has been saved");
         assert!(e.is_missing());

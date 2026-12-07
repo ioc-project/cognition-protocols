@@ -21,7 +21,7 @@
 //! * `xml`: escaping, the root start tag, locating an XML message in a text, and the integrity check of a document
 //! * `message`: `MessageError` and its kinds, `Decode`, `Encode`, `read`
 //! * `store`: `Store`, `Codec`, `StoreError`, and the backends `store::file` and `store::memory`
-//! * `path`: the path of a state file: a free one, or one isolated under a run key
+//! * `path`: the path of a state file isolated under a run key
 //! * `lock`: an exclusive lock on a file of its own
 
 pub mod check;

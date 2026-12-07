@@ -17,3 +17,11 @@ semver_check = false
 [[package]]
 name = "ioc-concord"
 changelog_path = "packages/ioc-concord-rs/CHANGELOG.md"
+
+[[package]]
+name = "ioc-accord"
+changelog_path = "packages/ioc-accord-rs/CHANGELOG.md"
+
+[[package]]
+name = "ioc-protocol"
+changelog_path = "packages/ioc-protocol-rs/CHANGELOG.md"

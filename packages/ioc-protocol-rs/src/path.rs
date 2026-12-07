@@ -2,35 +2,13 @@
 // Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 // SPDX-License-Identifier: Apache-2.0
 //
-//! The path of a state file. Two rules, each a protocol's, both the same mechanics: a tag inserted between the stem and the suffix of
-//! the file name.
+//! The path of a state file isolated under a run key: `keyed_path`, a path of its own for each key, the same on every call (ACCORD's
+//! `$ACCORD_RUN_KEY`). Paths are POSIX paths written as Python's `pathlib` writes them, file names split as `pathlib` splits them since
+//! Python 3.14.
 //!
-//! * `unique_path`: the path given when it is free, else a new one with a random tag (CONCORD's initiator: a new run never shares a
-//!   file with another). File names are split as `std::path::Path` splits them.
-//! * `keyed_path`: under a run key, a path of its own for each key, the same on every call (ACCORD's `$ACCORD_RUN_KEY`). Paths are
-//!   POSIX paths written as Python's `pathlib` writes them, file names split as `pathlib` splits them since Python 3.14.
-//!
-//! These only compute a path: creating the folder is the caller's.
-
-use std::path::Path;
+//! This only computes a path: creating the folder is the caller's.
 
 use uuid::Uuid;
-
-/// `path` when nothing is there, else `path` with `-<tag>` inserted before its extension (`state.json` → `state-1a2b3c4d.json`), the tag
-/// being what `tag` gives.
-pub fn unique_path(path: &str, tag: impl FnOnce() -> String) -> String {
-    if !Path::new(path).exists() {
-        return path.to_string();
-    }
-    let tag = tag();
-    let path = Path::new(path);
-    let stem = path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-    let name = match path.extension() {
-        Some(ext) => format!("{stem}-{tag}.{}", ext.to_string_lossy()),
-        None => format!("{stem}-{tag}"),
-    };
-    path.with_file_name(name).to_string_lossy().into_owned()
-}
 
 /// The path of a state file isolated under a run key.
 ///
@@ -58,7 +36,7 @@ pub fn keyed_path(path: &str, run_key: Option<&str>, dir: Option<&str>) -> Strin
 
 /// A POSIX path as `pathlib.PurePosixPath` reads it: its root (`""`, `"/"`, or `"//"` for exactly two leading slashes) and its parts,
 /// without empty ones and `.`.
-pub fn split_posix(path: &str) -> (&str, Vec<&str>) {
+fn split_posix(path: &str) -> (&str, Vec<&str>) {
     let root = if path.starts_with("//") && !path.starts_with("///") {
         "//"
     } else if path.starts_with('/') {
@@ -70,7 +48,7 @@ pub fn split_posix(path: &str) -> (&str, Vec<&str>) {
 }
 
 /// The path of a root and parts, as `pathlib` writes it: `.` when there is nothing.
-pub fn join_posix(root: &str, parts: &[&str]) -> String {
+fn join_posix(root: &str, parts: &[&str]) -> String {
     let joined = format!("{root}{}", parts.join("/"));
     if joined.is_empty() {
         ".".to_string()
@@ -81,7 +59,7 @@ pub fn join_posix(root: &str, parts: &[&str]) -> String {
 
 /// The suffix and the stem of a file name, as `pathlib` has them since Python 3.14: `"x.json"` is `(".json", "x")`, `".hidden"` is
 /// `("", ".hidden")`, `"x."` is `(".", "x")`.
-pub fn suffix_and_stem(name: &str) -> (&str, &str) {
+fn suffix_and_stem(name: &str) -> (&str, &str) {
     let trimmed = name.trim_start_matches('.');
     let suffix = match trimmed.rfind('.') {
         Some(i) => &trimmed[i..],
@@ -97,23 +75,6 @@ pub fn suffix_and_stem(name: &str) -> (&str, &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::file::tests::TempDir;
-
-    #[test]
-    fn a_free_path_is_kept_and_a_taken_one_gets_a_tag() {
-        let dir = TempDir::new("unique");
-        let base = dir.path().join("run.json");
-        let base = base.to_str().unwrap();
-        assert_eq!(unique_path(base, || unreachable!("no tag for a free path")), base);
-        std::fs::write(base, "{}").unwrap();
-        assert_eq!(unique_path(base, || "abcd1234".into()), dir.path().join("run-abcd1234.json").to_str().unwrap());
-        let bare = dir.path().join("run");
-        std::fs::write(&bare, "").unwrap();
-        assert_eq!(unique_path(bare.to_str().unwrap(), || "t".into()), dir.path().join("run-t").to_str().unwrap());
-        let hidden = dir.path().join(".state");
-        std::fs::write(&hidden, "").unwrap();
-        assert_eq!(unique_path(hidden.to_str().unwrap(), || "t".into()), dir.path().join(".state-t").to_str().unwrap());
-    }
 
     #[test]
     fn a_run_key_gives_a_path_of_its_own() {

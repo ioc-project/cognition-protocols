@@ -58,6 +58,11 @@ The behaviour is the script's, quirks included. What differs:
   surrogates, nesting deeper than 128; an integer beyond 64 bits is read as a float.
 * Where the script fails with a Python exception (a reply whose `holds` is a number, a hand-edited state), the error carries Python
   3.15's text for the common cases; for a state edited into another shape the text may differ.
+* A state kept with the `FileStore` of `ioc-protocol` is replaced by a rename on each save, and the commands of a session are serialised
+  by a lock on `<state>.lock`. The script writes the state file in place, under a lock on the state file itself. The two files are the
+  same, but the two locks are not: a script and this library working on one session at once do not exclude each other, and a write of
+  the script to the file that a rename has just replaced is lost without an error. Use one implementation for a session. The rename
+  also gives the file the permissions of a new one, and replaces a symbolic link at the path instead of writing through it.
 * The `repr()` of a string inside a non-string field (`str(["a"])`) decides which characters are printable from the Unicode categories
   of control, separator and format characters, not from Python's full Unicode database.
 
