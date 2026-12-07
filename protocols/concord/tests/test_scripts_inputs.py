@@ -96,7 +96,8 @@ def test_a_text_that_starts_with_an_at_sign_is_a_text_and_not_a_file():
 # --- the ways in -------------------------------------------------------------------------------------------------------------------
 
 def test_a_closed_standard_input_is_an_error_and_not_a_traceback(tmp_path):
-    p = subprocess.run(["sh", "-c", f"{shlex.join(COMMANDS[RECEIVER])} --me a receive <&-"], capture_output=True, text=True, cwd=tmp_path)
+    p = subprocess.run(["sh", "-c", f"{shlex.join(COMMANDS[RECEIVER])} --me a receive <&-"], capture_output=True, text=True, encoding="utf-8",
+                       cwd=tmp_path)
     assert p.returncode == 2 and "Traceback" not in p.stderr
     assert p.stdout.startswith("STATUS: ERROR\nreceive reads standard input and there is none\nNEXT: Pipe the text in")
 

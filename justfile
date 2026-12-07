@@ -68,12 +68,20 @@ wheel-test:
     [ "$#" -eq 1 ] || { echo "more than one wheel in {{python}}/dist ($*): run 'just wheel' to rebuild it"; exit 1; }
     uv run --no-project --isolated --with pytest --with "$1" python -I -m pytest -q -p no:cacheprovider tests
 
+# ioc-concord, Python: stop with a message unless dist has exactly one wheel (the recipes that depend on it pass `dist/*.whl` on)
+_one-wheel:
+    #!/usr/bin/env sh
+    set -eu
+    set -- {{python}}/dist/*.whl
+    [ -e "$1" ] || { echo "no wheel in {{python}}/dist: run 'just wheel' first"; exit 1; }
+    [ "$#" -eq 1 ] || { echo "more than one wheel in {{python}}/dist ($*): run 'just wheel' to rebuild it"; exit 1; }
+
 # ioc-concord, Python: in a new environment with nothing but the wheel, check that the library and the command work
-wheel-smoke:
+wheel-smoke: _one-wheel
     cd {{python}} && uv run --no-project --isolated --with dist/*.whl python -I tests/smoke.py
 
 # ioc-concord, Python: the command of the wheel, in a new environment, against the transcripts and tests of the skill scripts (protocols/concord/tests)
-test-transcripts:
+test-transcripts: _one-wheel
     uv run --no-project --isolated --with pytest --with {{python}}/dist/*.whl python -I -m pytest protocols/concord/tests -q -p no:cacheprovider
 
 # Test the ioc-concord library: the Rust crate, the Python package built from it, and its command against the transcripts of the scripts

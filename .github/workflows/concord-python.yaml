@@ -113,7 +113,7 @@ jobs:
           just wheel-test
           just wheel-smoke
 
-      # the command line of POSIX shells, as the skill scripts it replaces
+      # the installed command against the transcripts of the skill scripts it replaces; not on Windows, and on musl it runs in the Alpine step above
       - name: Test the command against the transcripts of the skill scripts
         if: matrix.libc != 'musl' && runner.os != 'Windows'
         run: just test-transcripts
