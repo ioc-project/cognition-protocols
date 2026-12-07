@@ -195,6 +195,9 @@ pub fn strip(s: &str) -> &str {
     s.trim_matches(is_space)
 }
 
+/// 2^127: the floats from `-I128_BOUND` up to it (not included) are the ones an `i128` can hold.
+const I128_BOUND: f64 = 170_141_183_460_469_231_731_687_303_715_884_105_728.0;
+
 /// Python's `==` between JSON values: a number equals the same number of the other kind (`1 == 1.0 == True`), a list and a dict are
 /// compared item by item.
 pub fn eq(a: &Value, b: &Value) -> bool {
@@ -207,7 +210,8 @@ pub fn eq(a: &Value, b: &Value) -> bool {
             (Some(Num::Int(i)), Some(Num::Int(j))) => i == j,
             (Some(Num::Float(f)), Some(Num::Float(g))) => f == g,
             (Some(Num::Int(i)), Some(Num::Float(f))) | (Some(Num::Float(f)), Some(Num::Int(i))) => {
-                f.is_finite() && f.fract() == 0.0 && f.abs() < 1e38 && f as i128 == i
+                // the float has to be a whole number that an i128 holds: a cast saturates, so 2^127 would read as `i128::MAX`
+                f.fract() == 0.0 && (-I128_BOUND..I128_BOUND).contains(&f) && f as i128 == i
             }
             _ => false,
         },
@@ -380,6 +384,11 @@ mod tests {
         assert!(eq(&json!(true), &json!(1)));
         assert!(eq(&json!([1, {"a": 2}]), &json!([1.0, {"a": 2.0}])));
         assert!(!eq(&json!("1"), &json!(1)));
+        // an int and a float are compared exactly, as Python does: not through the nearest float
+        assert!(eq(&json!(9007199254740992u64), &json!(9007199254740992.0)));
+        assert!(!eq(&json!(9007199254740993u64), &json!(9007199254740992.0)));
+        assert!(!eq(&json!(u64::MAX), &json!(18446744073709551616.0)));
+        assert!(!eq(&json!(1), &json!(1e38)) && !eq(&json!(-1), &json!(-1e300)) && !eq(&json!(0), &json!(f64::NAN)));
         assert!(contains(&json!(["a", 1]), &json!(1.0)).unwrap());
         assert!(contains(&json!("abc"), &json!("bc")).unwrap());
         assert!(contains(&json!({"k": 1}), &json!("k")).unwrap());

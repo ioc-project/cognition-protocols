@@ -186,10 +186,11 @@ pub fn greedy_set_cover(universe: &[Value], covers: &IndexMap<String, Vec<String
         let t = py::type_name(v);
         return Err(AccordError::type_error(format!("cannot use '{t}' as a set element (unhashable type: '{t}')")));
     }
+    // Only the strings: no agent can hold another value, so it stays uncovered without being in the way (the script keeps it in the set,
+    // which costs it a last pass that finds no gain).
     let mut remaining: HashSet<&str> = universe.iter().filter_map(Value::as_str).collect();
-    let others_remain = universe.iter().any(|v| !v.is_string());
     let mut owned: IndexMap<String, Vec<Value>> = covers.keys().map(|a| (a.clone(), Vec::new())).collect();
-    while !remaining.is_empty() || others_remain {
+    while !remaining.is_empty() {
         let (mut best, mut gain): (&str, Vec<&str>) = ("", Vec::new());
         for (agent, items) in covers {
             let g: Vec<&str> = items.iter().map(String::as_str).filter(|i| remaining.contains(i)).collect();
@@ -219,10 +220,9 @@ pub fn assign_holdings(universe: &[Value], covers: &IndexMap<String, Vec<String>
         owned.entry(a.clone()).or_default();
     }
     if let Some(first) = filtered.keys().next() {
-        while uncovered.len() > MAX_UNCOVERED_HOLDINGS {
-            let item = uncovered.remove(0);
-            owned[first].push(item);
-        }
+        // all but the last `MAX_UNCOVERED_HOLDINGS`, in order: the script pops them one by one from the front
+        let extra = uncovered.len().saturating_sub(MAX_UNCOVERED_HOLDINGS);
+        owned[first].extend(uncovered.drain(..extra));
     }
     Ok((owned, uncovered))
 }
@@ -230,7 +230,7 @@ pub fn assign_holdings(universe: &[Value], covers: &IndexMap<String, Vec<String>
 /// The value at an index of the clauses, as Python indexes them: a list's item, a string's character; a dict has no such key.
 fn clause_at(clauses: &Value, index: usize) -> Result<Value> {
     match clauses {
-        Value::Array(a) => Ok(a[index].clone()),
+        Value::Array(a) => a.get(index).cloned().ok_or_else(|| AccordError::python("IndexError", "list index out of range")),
         Value::String(s) => Ok(Value::String(s.chars().nth(index).map(String::from).unwrap_or_default())),
         Value::Object(_) => Err(AccordError::python("KeyError", index)),
         other => Err(AccordError::type_error(format!("'{}' object is not subscriptable", py::type_name(other)))),

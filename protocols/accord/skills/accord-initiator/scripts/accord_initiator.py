@@ -826,6 +826,8 @@ def validate_reply(st: dict, phase: str, agent: str, reply: str) -> None:
         if not any(k in body for k in card_keys):
             refuse("carries none of the agent-card fields")
     elif kind == "frame":
+        if not named:
+            refuse("names no agent")
         if not isinstance(body.get("atoms"), list):
             refuse("carries no `atoms` list")
     elif kind in ("ground", "clarify"):
@@ -876,6 +878,27 @@ def verify_reply_check(st: dict, phase: str, agent: str, reply: str) -> None:
     })
 
 
+def _coverage_warnings(required: Any, clauses: Any) -> list[str]:
+    """What VERIFY could not test, for the contract.
+
+    Without the required-knowledge universe the knowledge map collapses to what the specialists happened to report, so every item is
+    held by definition and no knowledge gap can ever appear. Falling back is still useful, but the contract has to say the coverage was
+    never actually tested. Without the objective clauses no proposed check covers a clause, so none can be unverifiable.
+    """
+    warnings = []
+    if not required:
+        warnings.append(
+            "coverage_untested: verify ran without --required-knowledge, so "
+            "knowledge gaps could not be detected"
+        )
+    if not clauses:
+        warnings.append(
+            "coverage_untested: verify ran without --objective-clauses, so "
+            "unverifiable objectives could not be detected"
+        )
+    return warnings
+
+
 def _run_phase_advance(st: dict, phase_key: str) -> dict:
     """Run the deterministic merge for a completed phase, mutate state, return extras."""
     replies_map: dict[str, str] = st["handle_replies"].get(phase_key, {})
@@ -922,6 +945,7 @@ def _run_phase_advance(st: dict, phase_key: str) -> dict:
         required = st.get("required_knowledge") or []
         clauses = st.get("objective_clauses") or []
         covers, checks_raw, all_holds = ingest_verify(raw)
+        st["coverage_warnings"] = _coverage_warnings(required, clauses)
         universe = required or all_holds
         st["owned"], st["uncovered"] = assign_holdings(universe, covers)
         st["checks"] = assign_checks(checks_raw, clauses)
@@ -1121,24 +1145,9 @@ def cmd_verify(a: argparse.Namespace, st: dict) -> dict:
     required = read_json(a.required_knowledge, [])
     clauses = read_json(a.objective_clauses, [])
     covers, checks_raw, all_holds = ingest_verify(read_json(a.responses, []))
-    # Without the required-knowledge universe the knowledge map collapses to
-    # what the specialists happened to report, so every item is held by
-    # definition and no knowledge gap can ever appear. Falling back is still useful,
-    # but the contract has to say the coverage was never actually tested.
     # Replaced, not appended, so re-running verify with the arguments supplied
     # clears the warning rather than inheriting it from an earlier attempt.
-    warnings = []
-    if not required:
-        warnings.append(
-            "coverage_untested: verify ran without --required-knowledge, so "
-            "knowledge gaps could not be detected"
-        )
-    if not clauses:
-        warnings.append(
-            "coverage_untested: verify ran without --objective-clauses, so "
-            "unverifiable objectives could not be detected"
-        )
-    st["coverage_warnings"] = warnings
+    st["coverage_warnings"] = _coverage_warnings(required, clauses)
     universe = required or all_holds
     st["owned"], st["uncovered"] = assign_holdings(universe, covers)
     held_by: dict[str, list[str]] = {}

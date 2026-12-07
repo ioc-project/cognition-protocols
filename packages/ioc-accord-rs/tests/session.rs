@@ -70,6 +70,8 @@ fn a_self_driving_session_runs_from_convene_to_the_locked_contract() {
     assert_eq!(contract["status"], "INTENT-LOCKED");
     assert_eq!(contract["verifiable_objective"]["owners"], json!({"k1": "ops"}));
     assert_eq!(out["gaps"], json!(["k2"]));
+    // both were given to `handle`, so there is nothing to say about coverage
+    assert!(!contract["flagged_items"].as_array().unwrap().iter().any(|f| f.as_str().is_some_and(|s| s.starts_with("coverage_untested"))));
 
     let exec = s.execution_message("dev", "  ship it \n").unwrap();
     assert!(exec["message"].as_str().unwrap().ends_with("ASSIGNMENT: ship it"));

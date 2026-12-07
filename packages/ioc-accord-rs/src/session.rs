@@ -396,6 +396,9 @@ pub fn validate_reply(st: &Value, phase: &str, agent: &str, reply: &str) -> Resu
             }
         }
         "frame" => {
+            if !named {
+                return refuse("names no agent");
+            }
             if !matches!(body.get("atoms"), Some(Value::Array(_))) {
                 return refuse("carries no `atoms` list");
             }
@@ -580,6 +583,7 @@ pub fn run_phase_advance(st: &mut Value, phase_key: &str) -> Result<Map<String, 
         let required = py::or([get(st, "required_knowledge")]).unwrap_or(&empty).clone();
         let clauses = py::or([get(st, "objective_clauses")]).unwrap_or(&empty).clone();
         let replies = ingest_verify(&raw)?;
+        set(st, "coverage_warnings", Value::Array(coverage_warnings(&required, &clauses)));
         let universe = universe_of(&required, &replies.all_holds)?;
         let (owned, uncovered) = assign_holdings(&universe, &replies.covers)?;
         set(st, "owned", owned_value(owned));
@@ -592,6 +596,19 @@ pub fn run_phase_advance(st: &mut Value, phase_key: &str) -> Result<Map<String, 
     }
 
     Ok(Map::new())
+}
+
+/// What VERIFY could not test, for the contract: without the required knowledge no gap can appear (the universe is what the specialists
+/// reported), and without the objective clauses no clause can be unverifiable. `handle` and `verify` both record it.
+fn coverage_warnings(required: &Value, clauses: &Value) -> Vec<Value> {
+    let mut warnings = Vec::new();
+    if !py::truthy(required) {
+        warnings.push(json!("coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be detected"));
+    }
+    if !py::truthy(clauses) {
+        warnings.push(json!("coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be detected"));
+    }
+    warnings
 }
 
 /// `required or all_holds`.
@@ -794,14 +811,7 @@ pub fn cmd_verify(
     let required = required_knowledge.unwrap_or(&empty);
     let clauses = objective_clauses.unwrap_or(&empty);
     let replies = ingest_verify(&py::iter(responses)?)?;
-    let mut warnings = Vec::new();
-    if !py::truthy(required) {
-        warnings.push(json!("coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be detected"));
-    }
-    if !py::truthy(clauses) {
-        warnings.push(json!("coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be detected"));
-    }
-    set(st, "coverage_warnings", Value::Array(warnings));
+    set(st, "coverage_warnings", Value::Array(coverage_warnings(required, clauses)));
     let universe = universe_of(required, &replies.all_holds)?;
     let (owned, uncovered) = assign_holdings(&universe, &replies.covers)?;
     set(st, "owned", owned_value(owned));

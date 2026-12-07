@@ -32,23 +32,18 @@ Both documented drive paths are covered: `handle` (self-driving) and the explici
 
 ## Behavior these record but do not endorse
 
-Following `protocols/concord/tests`, the transcripts capture what the script does today, including two things that
-look like defects. Each has a test named `test_today_…` so the recording is not mistaken for approval; change the
+Following `protocols/concord/tests`, the transcripts capture what the script does today, including something that
+looks like a defect. Each has a test named `test_today_…` so the recording is not mistaken for approval; change the
 assertion when the behavior changes.
 
 - **`lock` has no precondition.** `cmd_lock` stores whatever is in state, so calling it on a session that has run no
   phases returns `status: INTENT-LOCKED` with an empty roster, frame, glossary and objective. That status is what the
   skill gates every app action on, so a premature call produces a green light over nothing — and the resulting empty
   contract then passes `execution-message`'s guard, which only checks that *a* contract exists.
-- **Only the step-by-step path admits it could not test coverage.** Both paths need `--required-knowledge` and
-  `--objective-clauses`. Without the first, `universe = required or all_holds` falls back to whatever the specialists
-  happened to report, so every item is held by definition and no knowledge gap can exist. Without the second, no
-  proposed check covers a clause and all of them are dropped. `cmd_verify` says so, recording a `coverage_untested`
-  defect in the contract. The `handle` path runs the same merge inline and never sets `coverage_warnings` — the only
-  assignment in the file is in `cmd_verify` — so the path the skill recommends locks the degraded contract silently,
-  and its empty objective reads exactly like a session that genuinely had nothing to verify.
 
-A third — `handle` accepting prose and truncated JSON as an answer — is now fixed, by two checks that catch different
+Two others are now fixed. `handle` used to lock a contract without saying that VERIFY could not test coverage (no
+`--required-knowledge`, no `--objective-clauses`): it now records the same `coverage_untested` defects as `verify`. And
+`handle` used to accept prose and truncated JSON as an answer: it now applies two checks that catch different
 things. The **delivery check** says which message a reply answers, so a stale or invented one is caught; a missing
 line is forgiven on the second attempt, with a defect, so a receiver that never echoes cannot stall the session. The
 **shape check** says whether the reply is an answer to this phase at all, and is never forgiven — an orchestrator
