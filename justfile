@@ -27,11 +27,12 @@ rust-lint:
 rust-test:
     cargo hack test --workspace --locked --feature-powerset
 
-# Rust: the workspace builds and passes its tests on the oldest Rust ioc-concord declares (`rust-version` in its Cargo.toml)
+# Rust: the workspace builds and passes its tests on the oldest Rust that all its crates declare (the highest `rust-version` of their Cargo.toml)
 rust-msrv:
     #!/usr/bin/env bash
     set -euo pipefail
-    msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' {{rust}}/Cargo.toml)
+    msrv=$(for f in packages/*-rs/Cargo.toml; do sed -n 's/^rust-version = "\(.*\)"/\1/p' "$f"; done | sort -V | tail -1)
+    [ -n "$msrv" ] || { echo "no rust-version in packages/*-rs/Cargo.toml"; exit 1; }
     rustup toolchain install "$msrv" --profile minimal
     cargo "+$msrv" hack test --workspace --locked --feature-powerset
 

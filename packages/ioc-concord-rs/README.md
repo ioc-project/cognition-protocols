@@ -175,7 +175,8 @@ crate one to one, so that they are not shaped by what a foreign language can car
 
 The library is also a `cdylib` (`libioc_concord.so`, `.dylib` or `ioc_concord.dll`; Cargo builds it only when this crate is built, not
 when it is a dependency of another). The feature `uniffi-cli` is `uniffi` plus the `uniffi-bindgen` binary, at the version of UniFFI the
-library is built with, which generates the bindings:
+library is built with, which generates the bindings. Run these commands from this folder (`packages/ioc-concord-rs`): the build folder
+is the one of the workspace, `../../target`:
 
     cargo build --release --features uniffi-cli
     ../../target/release/uniffi-bindgen generate --library ../../target/release/libioc_concord.dylib --language python --out-dir out
