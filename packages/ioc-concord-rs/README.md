@@ -175,10 +175,11 @@ crate one to one, so that they are not shaped by what a foreign language can car
 
 The library is also a `cdylib` (`libioc_concord.so`, `.dylib` or `ioc_concord.dll`; Cargo builds it only when this crate is built, not
 when it is a dependency of another). The feature `uniffi-cli` is `uniffi` plus the `uniffi-bindgen` binary, at the version of UniFFI the
-library is built with, which generates the bindings:
+library is built with, which generates the bindings. Run these commands from this folder (`packages/ioc-concord-rs`): the build folder
+is the one of the workspace, `../../target`:
 
     cargo build --release --features uniffi-cli
-    target/release/uniffi-bindgen generate --library target/release/libioc_concord.dylib --language python --out-dir out
+    ../../target/release/uniffi-bindgen generate --library ../../target/release/libioc_concord.dylib --language python --out-dir out
 
 `--language` takes `python`, `swift` and `kotlin`. For Go, C#, Java and JavaScript (Node) use the generator of that language, which must
 be built for the same version of UniFFI. The Python package [`ioc-concord`](../ioc-concord-python) builds its wheels this way.
@@ -229,8 +230,8 @@ The behaviour is the same, and the state the Python library saved is read as it 
 
 ## Formatting
 
-The code is formatted with `cargo fmt`, which reads `rustfmt.toml`: lines run to 140 columns and short expressions stay on one line
-(`use_small_heuristics = "Max"`). That is not the default of `rustfmt`, so run `cargo fmt` from this folder, not a global setting. CI checks
+The code is formatted with `cargo fmt`, which reads `rustfmt.toml` at the root of the repository: lines run to 140 columns and short expressions stay on one line
+(`use_small_heuristics = "Max"`). That is not the default of `rustfmt`, so run `cargo fmt` inside the repository, not with a global setting. CI checks
 `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`.
 
 ## Tests
