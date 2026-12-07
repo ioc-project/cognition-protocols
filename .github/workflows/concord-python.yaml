@@ -36,6 +36,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # the same uv on every row, the Alpine one included
+  UV_VERSION: "0.13.13"
+
 jobs:
   concord-python:
     name: concord-python (${{ matrix.name }})
@@ -95,6 +99,8 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
 
       - name: Build the wheel
         run: just wheel ${{ matrix.compat }}
@@ -102,7 +108,7 @@ jobs:
       # a musl wheel does not install on this (glibc) runner: it is tested on Alpine, as a musl system has it
       - name: Test the wheel on Alpine
         if: matrix.libc == 'musl'
-        run: docker run --rm -v "$PWD:/repo:ro" -w /repo python:3.12-alpine sh -c "pip install -q rust-just uv && just wheel-test && just wheel-smoke && just test-transcripts"
+        run: docker run --rm -e UV_VERSION -v "$PWD:/repo:ro" -w /repo python:3.12-alpine sh -c 'pip install -q rust-just "uv==$UV_VERSION" && just wheel-test && just wheel-smoke && just test-transcripts'
 
       - name: Test the wheel
         if: matrix.libc != 'musl'
@@ -110,7 +116,7 @@ jobs:
           just wheel-test
           just wheel-smoke
 
-      # the command line of POSIX shells, as the skill scripts it replaces
+      # the installed command against the transcripts of the skill scripts it replaces; not on Windows, and on musl it runs in the Alpine step above
       - name: Test the command against the transcripts of the skill scripts
         if: matrix.libc != 'musl' && runner.os != 'Windows'
         run: just test-transcripts
