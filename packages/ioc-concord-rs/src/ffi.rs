@@ -472,7 +472,7 @@ impl Agent {
 
     /// The spokes of the star, when the agent is its centre. Fails when it is not.
     pub fn spokes(&self) -> Result<Vec<String>> {
-        lock(&self.inner)?.relay().map(CoreRelay::spokes).ok_or_else(not_a_centre)
+        lock(&self.inner)?.relay().map(|relay| relay.spokes()).ok_or_else(not_a_centre)
     }
 
     /// Add a spoke. Fails when the agent is not the centre of a star. The spokes are not kept in the state files: a restarted centre has the
