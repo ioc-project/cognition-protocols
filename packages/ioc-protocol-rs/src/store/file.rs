@@ -6,7 +6,9 @@
 //!
 //! A save writes a temporary file next to it, makes it reach the disk, and renames it over the old one, so a reader (or a crash) never
 //! sees half a state. The rename gives the file a new identity: serialise writers with a lock on a separate file (`lock`), not on this
-//! one.
+//! one. It also gives the file the permissions of a new one, and replaces a symbolic link at the path instead of writing through it. A
+//! program that writes the same file in place under a lock on the file itself (the ACCORD script) is not excluded by that lock: keep one
+//! way of writing a state.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -80,7 +82,7 @@ impl<C: Codec> Store for FileStore<C> {
 /// # Errors
 ///
 /// The I/O error of the write, the sync or the rename.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // a name of its own for each write: two stores of one process that write the same file name must not meet in one temporary file
     static WRITES: AtomicU64 = AtomicU64::new(0);
@@ -106,7 +108,7 @@ fn write_durably(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// # Errors
 ///
 /// The I/O error of opening or syncing the directory.
-pub fn sync_dir(path: &Path) -> std::io::Result<()> {
+fn sync_dir(path: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));

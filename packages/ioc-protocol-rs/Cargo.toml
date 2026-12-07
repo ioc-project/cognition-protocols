@@ -20,7 +20,10 @@ name = "ioc_protocol"
 # Without the other speed features, for size, as in the protocol crates.
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf-dfa"] }
 roxmltree = "0.20"
-serde_json = { version = "1", features = ["preserve_order"] }
+# `float_roundtrip`: a number read from a state is exactly the number written (the default parser can be one unit of the last place off, and
+# on some targets it is: a timer of a state would change at each save). The state is read here, so the feature is asked for here and not left
+# to a protocol crate that happens to be built with this one.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
 # v5: the isolated path of a state file under a run key (path::keyed_path).
 uuid = { version = "1", features = ["v5"] }

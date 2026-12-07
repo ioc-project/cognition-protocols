@@ -86,8 +86,12 @@ The behaviour is the script's, quirks included. What differs:
   prefix, hint and exit code 2, but the text after the prefix is clap's (`usage error: unrecognized subcommand 'x'`), and `--help`
   prints clap's help. Abbreviated options, `--opt=value`, a repeated option (the last wins) and a value that starts with `-` are taken
   as `argparse` takes them.
-* The command locks `<state>.lock` next to the state file, where the script locks the state file itself: a session is driven by one of
-  the two at a time. The command writes the state file atomically (a temporary file renamed over it), the script in place.
+* The command, and a state kept with the `FileStore` of `ioc-protocol`, lock `<state>.lock` next to the state file, where the script
+  locks the state file itself, and write the state file atomically (a temporary file renamed over it) where the script writes it in
+  place. The two locks do not exclude each other: a script and the command (or the library) working on one session at once do not
+  serialise, and a write of the script to the file that a rename has just replaced is lost without an error. A session is driven by one
+  of the two at a time. The rename also gives the file the permissions of a new one, and replaces a symbolic link at the path instead of
+  writing through it.
 * Where the script does not catch an error (a state file that is not JSON, or cannot be read or written, outside `handle`), it prints a
   traceback; the command prints nothing on stdout either, one line on stderr, and exits with 1 as the script does.
 * The `repr()` of a string inside a non-string field (`str(["a"])`) decides which characters are printable from the Unicode categories

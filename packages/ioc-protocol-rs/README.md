@@ -56,9 +56,8 @@ ioc_protocol::store::conformance::run(|| store.clone(), json!({"v": 1}), json!({
 
 Around the store:
 
-* `path`: the path of a state file. `unique_path` is the given path when it is free, else one with a random tag (CONCORD's initiator);
-  `keyed_path` is a path of its own under a run key, the same on every call (ACCORD's `$ACCORD_RUN_KEY`, written as Python's `pathlib`
-  writes it).
+* `path`: `keyed_path`, the path of a state file of its own under a run key, the same on every call (ACCORD's `$ACCORD_RUN_KEY`,
+  written as Python's `pathlib` writes it).
 * `lock`: `FileLock`, an exclusive lock on a file of its own (`lock_path`: `<state>.lock`), to serialise the processes that load,
   change and save one state. It is never taken on the state file, which a save replaces.
 

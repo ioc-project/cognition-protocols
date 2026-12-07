@@ -100,7 +100,6 @@ impl Codec for StateCodec {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ioc_protocol::path::suffix_and_stem;
     use ioc_protocol::store::{conformance, FileStore, MemoryStore, Store};
     use serde_json::{json, Map};
 
@@ -130,17 +129,6 @@ mod tests {
     fn without_a_run_key_the_path_is_unchanged() {
         assert_eq!(resolve_state_path("a//b.json", None, Some("x")), "a//b.json");
         assert_eq!(resolve_state_path("a//b.json", Some(""), None), "a//b.json");
-    }
-
-    #[test]
-    fn names_split_like_pathlib() {
-        assert_eq!(suffix_and_stem("x.json"), (".json", "x"));
-        assert_eq!(suffix_and_stem(".hidden"), ("", ".hidden"));
-        assert_eq!(suffix_and_stem("x."), (".", "x"));
-        assert_eq!(suffix_and_stem("a.b."), (".", "a.b"));
-        assert_eq!(suffix_and_stem(".."), ("", ".."));
-        assert_eq!(suffix_and_stem("...a.b"), (".b", "...a"));
-        assert_eq!(suffix_and_stem(""), ("", ""));
     }
 
     #[test]
