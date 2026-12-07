@@ -114,8 +114,10 @@ def test_a_centre_that_takes_part_gives_its_spokes_to_the_initiator_script_and_n
     run = driver.Run()
     start = run.call("ini", INITIATOR, ["start", "--participants", "ini,a,b", *scenarios.start_args()], before=["--relay", "a,b"])
     assert start.returncode == 0, start.stdout + start.stderr
+    initiator_commands = printed(start.stdout, INITIATOR)
+    assert initiator_commands, "no initiator command in NEXT: " + start.stdout
+    assert all("--relay" in c for c in initiator_commands)
     assert all("--relay" not in c for c in printed(start.stdout, RECEIVER))
-    assert all("--relay" in c for c in printed(start.stdout, INITIATOR))
     task = next(c for c in printed(start.stdout, RECEIVER) if c[-1] == "task")
     assert run_printed(run, task).returncode == 0
 
@@ -123,7 +125,9 @@ def test_a_centre_that_takes_part_gives_its_spokes_to_the_initiator_script_and_n
 def test_a_participant_is_sent_to_the_receiver_script_by_the_guard():
     run = scenarios.initiator_takes_part()
     guard = next(e for e in run.log if e["call"] == "initiator ini receive")
-    assert guard["rc"] == 2 and "you take part in this run" in guard["stdout"] and "concord_receiver.py --me ini" in guard["stdout"]     # as recorded
+    # the log is normalised: the command prints `uvx --from ioc-concord ioc-concord-receiver`, which `norm()` writes as the name of the
+    # script it replaces, as in the transcript
+    assert guard["rc"] == 2 and "you take part in this run" in guard["stdout"] and "concord_receiver.py --me ini" in guard["stdout"]
 
 
 def test_a_silent_agent_ends_the_run_for_everyone_with_a_cancel():

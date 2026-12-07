@@ -145,6 +145,8 @@ def test_a_message_with_a_no_break_space_comes_out_as_it_went_in_whatever_the_lo
     doc = text("wire/tricky/blanks-and-unicode-spaces-in-the-text.xml")
     assert " " in doc
     d = copy_of(joined, tmp_path)
+    # the environment of the process, because the command may be `uv run ...` (see CONCORD_RECEIVER in driver.py), which needs PATH;
+    # the locale is the C one, whatever the machine's is
     p = subprocess.run([*COMMANDS[RECEIVER], "--me", "security", "receive"], input=doc.encode("utf-8"), capture_output=True, cwd=d,
                        env={**os.environ, "LC_ALL": "C", "LANG": "C"})
     out = p.stdout.decode("utf-8")
