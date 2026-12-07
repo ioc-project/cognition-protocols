@@ -63,7 +63,7 @@ pub fn dumps(v: &Value, style: Style) -> String {
 }
 
 /// `json.loads`. Python reads a few things `serde_json` refuses, which a reply never holds on purpose: `NaN` and `Infinity`, a lone
-/// surrogate (`"\ud800"`), and an integer beyond 64 bits (read here as a float). Nesting deeper than 128 levels is refused too.
+/// surrogate (`"\ud800"`), and an integer beyond 64 bits (read here as a float). Nesting deeper than 127 levels is refused too.
 ///
 /// The error is Python's: `JSONDecodeError: <what> (line, column and index of the character)`, from `decode_error`; `serde_json`'s
 /// text only for what Python reads and `serde_json` refuses.
@@ -71,7 +71,8 @@ pub fn loads(text: &str) -> Result<Value> {
     serde_json::from_str(text).map_err(|e| AccordError::python("JSONDecodeError", decode_error(text).unwrap_or_else(|| e.to_string())))
 }
 
-/// Why `json.loads` refuses `text`, as Python words it: `Expecting value: line 1 column 1 (char 0)`; None when Python reads it.
+/// Why `json.loads` refuses `text`, as Python words it: `Expecting value: line 1 column 1 (char 0)`; None when Python reads it, and when
+/// the scan reaches nesting that `serde_json` refuses (`MAX_DEPTH`): the caller has `serde_json`'s words for that.
 ///
 /// A scan of the text the way Python's C scanner (`_json`) goes through it, which stops at the first error: what it expected, and
 /// where, counted in characters. Nothing is decoded.
@@ -82,8 +83,9 @@ pub fn decode_error(text: &str) -> Option<String> {
     } else {
         let scan = Scanner { s: &s };
         let start = scan.ws(0);
-        match scan.value(start) {
-            Err(e) => e,
+        match scan.value(start, 0) {
+            Err(Stop::Error(msg, pos)) => (msg, pos),
+            Err(Stop::TooDeep) => return None,
             Ok(end) => {
                 let end = scan.ws(end);
                 if end == s.len() {
@@ -103,10 +105,22 @@ struct Scanner<'a> {
     s: &'a [char],
 }
 
-type Scan = std::result::Result<usize, (String, usize)>;
+/// The nesting `serde_json` reads: its recursion limit of 128 lets 127 levels of objects and arrays through (a test says so). The scan is
+/// recursive, and a text can be as deep as it likes.
+const MAX_DEPTH: usize = 127;
+
+/// Why a scan stopped.
+enum Stop {
+    /// Python's error: what it says, and where.
+    Error(String, usize),
+    /// Nesting beyond `MAX_DEPTH` was reached before any error.
+    TooDeep,
+}
+
+type Scan = std::result::Result<usize, Stop>;
 
 fn fail(msg: &str, pos: usize) -> Scan {
-    Err((msg.to_string(), pos))
+    Err(Stop::Error(msg.to_string(), pos))
 }
 
 impl Scanner<'_> {
@@ -125,12 +139,13 @@ impl Scanner<'_> {
         word.chars().enumerate().all(|(k, c)| self.at(i + k) == Some(c))
     }
 
-    fn value(&self, i: usize) -> Scan {
+    /// A value at `i`, inside `depth` objects and arrays.
+    fn value(&self, i: usize, depth: usize) -> Scan {
         match self.at(i) {
             None => return fail("Expecting value", i),
             Some('"') => return self.string(i + 1),
-            Some('{') => return self.object(i + 1),
-            Some('[') => return self.array(i + 1),
+            Some('{') => return self.object(i + 1, depth + 1),
+            Some('[') => return self.array(i + 1, depth + 1),
             _ => {}
         }
         for word in ["null", "true", "false", "NaN", "Infinity", "-Infinity"] {
@@ -218,19 +233,22 @@ impl Scanner<'_> {
     }
 
     /// The four hex digits after the `u` (at `u`) of a `\u` escape; the error is at the `u`.
-    fn hex(&self, u: usize) -> std::result::Result<u32, (String, usize)> {
+    fn hex(&self, u: usize) -> std::result::Result<u32, Stop> {
         let mut code = 0;
         for i in u + 1..u + 5 {
             match self.at(i).and_then(|c| c.to_digit(16)) {
                 Some(d) => code = code * 16 + d,
-                None => return Err(("Invalid \\uXXXX escape".to_string(), u)),
+                None => return Err(Stop::Error("Invalid \\uXXXX escape".to_string(), u)),
             }
         }
         Ok(code)
     }
 
-    /// An object whose `{` is before `i`.
-    fn object(&self, i: usize) -> Scan {
+    /// An object whose `{` is before `i`, at nesting `depth`.
+    fn object(&self, i: usize, depth: usize) -> Scan {
+        if depth > MAX_DEPTH {
+            return Err(Stop::TooDeep);
+        }
         let mut i = self.ws(i);
         if self.at(i) == Some('}') {
             return Ok(i + 1);
@@ -244,7 +262,7 @@ impl Scanner<'_> {
                 return fail("Expecting ':' delimiter", i);
             }
             i = self.ws(i + 1);
-            i = self.ws(self.value(i)?);
+            i = self.ws(self.value(i, depth)?);
             match self.at(i) {
                 Some('}') => return Ok(i + 1),
                 Some(',') => {}
@@ -258,14 +276,17 @@ impl Scanner<'_> {
         }
     }
 
-    /// An array whose `[` is before `i`.
-    fn array(&self, i: usize) -> Scan {
+    /// An array whose `[` is before `i`, at nesting `depth`.
+    fn array(&self, i: usize, depth: usize) -> Scan {
+        if depth > MAX_DEPTH {
+            return Err(Stop::TooDeep);
+        }
         let mut i = self.ws(i);
         if self.at(i) == Some(']') {
             return Ok(i + 1);
         }
         loop {
-            i = self.ws(self.value(i)?);
+            i = self.ws(self.value(i, depth)?);
             match self.at(i) {
                 Some(']') => return Ok(i + 1),
                 Some(',') => {}
@@ -404,6 +425,24 @@ mod tests {
         let v = loads("{\"a\": 1, \"b\": 2, \"a\": 3}").unwrap();
         assert_eq!(dumps_compact(&v), "{\"a\": 3, \"b\": 2}");
         assert!(loads("[1,").unwrap_err().message().starts_with("JSONDecodeError: "));
+    }
+
+    #[test]
+    fn a_text_nested_beyond_the_limit_is_refused_without_overflowing_the_stack() {
+        // what serde_json refuses past 127 levels is refused with its words: the scan that words errors as Python does stops there too
+        let deep = "[".repeat(200_000);
+        assert_eq!(decode_error(&deep), None);
+        let braced = format!("{{\"x\": {}}}", deep);
+        for text in [&deep, &braced] {
+            let e = loads(text).unwrap_err();
+            assert!(e.message().starts_with("JSONDecodeError: ") && e.message().contains("recursion limit exceeded"), "{e}");
+        }
+        // 127 levels are read, 128 are not: what serde_json reads is what the scan goes through
+        let nested = |n: usize| format!("{}{}", "[".repeat(n), "]".repeat(n));
+        assert!(loads(&nested(127)).is_ok());
+        assert!(loads(&nested(128)).unwrap_err().message().contains("recursion limit exceeded"));
+        // an error before the nesting is the error Python reports
+        assert_eq!(decode_error(&format!("[1 2{deep}")).as_deref(), Some("Expecting ',' delimiter: line 1 column 4 (char 3)"));
     }
 
     #[test]

@@ -50,7 +50,8 @@ pub struct InitArgs {
     pub action_tool: String,
     /// The task: with one, the session is self-driving, and `init` returns the CONVENE messages.
     pub task: String,
-    /// The id of the session (`state` on the delivery line); None draws one (`state::new_state_id`).
+    /// The id of the session (`state` on the delivery line); None draws a random one (`state::new_state_id`). A caller that keeps a run key
+    /// passes `state::mint_state_id(run_key)`, which is the same id every time for one key.
     pub state_id: Option<String>,
 }
 

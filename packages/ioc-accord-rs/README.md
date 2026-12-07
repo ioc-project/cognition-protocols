@@ -64,7 +64,8 @@ the same state file, byte for byte. A JSON argument takes a file path, `-` for s
 (`invalid JSON in inline JSON: Expecting value: line 1 column 1 (char 0)`, `FileNotFoundError: [Errno 2] ...`). The state is kept by the
 `FileStore` of `ioc-protocol` with `state::StateCodec`. `handle` holds the exclusive `FileLock` of the state across load, change and save,
 so replies that arrive together are all recorded, and saves the state on a refusal too; the other commands save it only when they
-succeed. `ACCORD_EMBEDDING` is not read: the similarity is always the string one.
+succeed. Under `ACCORD_RUN_KEY` the session has an id derived from the key (`state::mint_state_id`), as the script gives it, so a record and a
+replay that keep their key send the same messages. `ACCORD_EMBEDDING` is not read: the similarity is always the string one.
 
 `tests/cli.rs` drives whole sessions through `run`, and replays the transcripts of `tests/fixtures/cli.json`: command sequences recorded
 from the script (stdout, exit code and state file after each step), see the README there.
@@ -78,7 +79,7 @@ The behaviour is the script's, quirks included. What differs:
   `ACCORD_EMBEDDING=off`.
 * `frame` returns `atoms_by_agent` in the order the agents replied; the script builds it from a set, so its order is Python's hash order.
 * JSON is read with `serde_json`, which refuses what Python accepts and a reply never holds on purpose: `NaN`, `Infinity`, lone
-  surrogates, nesting deeper than 128; an integer beyond 64 bits is read as a float. The error of a text that is not JSON is Python's
+  surrogates, nesting deeper than 127; an integer beyond 64 bits is read as a float. The error of a text that is not JSON is Python's
   (`pyjson::decode_error`, the scan of Python's decoder), except for those.
 * Where the script fails with a Python exception (a reply whose `holds` is a number, a hand-edited state), the error carries Python
   3.15's text for the common cases; for a state edited into another shape the text may differ.

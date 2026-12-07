@@ -20,7 +20,7 @@ use super::{render_error, render_ok};
 use crate::errors::AccordError;
 use crate::protocol::DEFAULT_STATE;
 use crate::session::{InitArgs, Session};
-use crate::state::{resolve_state_path, StateCodec};
+use crate::state::{mint_state_id, resolve_state_path, StateCodec};
 
 /// ACCORD merge CLI: the initiator merges the specialists' replies deterministically, and keeps the session in one JSON file, so each phase
 /// can run as a separate process.
@@ -250,7 +250,9 @@ fn command(ctx: &mut Context, path: &str, cmd: Cmd) -> Result<Value, Fail> {
     };
     let data = match cmd {
         Cmd::Init { specialists, key_terms, action_tool, task } => {
-            session.init(&InitArgs { specialists, key_terms, action_tool, task, state_id: None })?
+            // under a run key the id of the session is derived from it, as the script does: a record and a replay send the same messages
+            let state_id = Some(mint_state_id(ctx.run_key.as_deref()));
+            session.init(&InitArgs { specialists, key_terms, action_tool, task, state_id })?
         }
         Cmd::Roster { responses } => {
             let responses = ctx.read_json(Some(&responses))?.unwrap_or(Value::Null);

@@ -16,7 +16,7 @@ test runs a larger file of the same shape when `ACCORD_DIFF_CASES` names one.
 "state", "steps"}`: the environment (`ACCORD_STATE`, `ACCORD_RUN_KEY`, `ACCORD_STATE_DIR`), the state file the sequence keeps, and for
 each step its arguments, its standard input, the files written before it (text, `{"hex": ...}` for bytes that are not UTF-8, or
 `{"dir": true}`), its exit code, its standard output and the state file after it. The random id of a session (`init --task`) is written
-`{SID}`; `atoms_by_agent` of `frame` is in name order (the script's is Python's hash order); a usage error keeps only its exit code,
+`{SID}` (under a run key it is derived from the key, which `tests/cli.rs` checks against the script's value); `atoms_by_agent` of `frame` is in name order (the script's is Python's hash order); a usage error keeps only its exit code,
 since its text is `argparse`'s; the output of `--help` is not kept.
 
 They were recorded by a throwaway harness (not kept in the repository) that runs the same sequences through the script and through the

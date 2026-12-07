@@ -26,7 +26,7 @@
 //! * `similarity`: `normalize_text`, a port of `difflib.SequenceMatcher`, and the similarity of two texts
 //! * `ingest`: reading the replies of each phase
 //! * `algorithms`: the merges: roster, frame clusters and coverage, glossary, set covers, the contract
-//! * `state`: the state of a session, and the path of its file under a run key
+//! * `state`: the state of a session, and its id and the path of its file under a run key
 //! * `messages`: the request of each phase, the delivery check, the execution request
 //! * `session`: the commands, self-driving (`init` + `handle`) or phase by phase
 //! * `cli`: the `ioc-accord` command as a function (feature `cli`): the script's command line, its output and its state file

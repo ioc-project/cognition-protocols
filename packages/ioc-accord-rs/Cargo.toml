@@ -35,6 +35,7 @@ ioc-protocol = { version = "0.1.0", path = "../ioc-protocol-rs" }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf-dfa"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-# v4: the id of a session. (The isolated path of a state file under a run key is ioc_protocol::path::keyed_path.)
-uuid = { version = "1", features = ["v4"] }
+# v4: the id of a session; v5: its id under a run key (state::mint_state_id). (The isolated path of a state file under a run key is
+# ioc_protocol::path::keyed_path.)
+uuid = { version = "1", features = ["v4", "v5"] }
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"], optional = true }

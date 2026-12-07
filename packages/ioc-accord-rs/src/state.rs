@@ -66,6 +66,18 @@ pub fn new_state_id() -> String {
     Uuid::new_v4().simple().to_string()[..8].to_string()
 }
 
+/// The id of a new session under a run key (`$ACCORD_RUN_KEY`), as the script's `mint_state_id` gives it.
+///
+/// Without a key (None or empty) it is random, `new_state_id`. With one it is derived from it, the first 8 hex digits of
+/// `uuid5(NAMESPACE_URL, "<run_key>:state_id")`, so a record and a replay that keep their key send the same messages: the id is on the
+/// delivery line of each, and an id of its own for each session would split what a cache keeps for them.
+pub fn mint_state_id(run_key: Option<&str>) -> String {
+    match run_key.filter(|k| !k.is_empty()) {
+        Some(key) => Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("{key}:state_id").as_bytes()).simple().to_string()[..8].to_string(),
+        None => new_state_id(),
+    }
+}
+
 /// The state file of this invocation.
 ///
 /// `path` is the `--state` of the command (or `$ACCORD_STATE`, or `DEFAULT_STATE`), the same on every command of a session. Without a
@@ -129,6 +141,21 @@ mod tests {
     fn without_a_run_key_the_path_is_unchanged() {
         assert_eq!(resolve_state_path("a//b.json", None, Some("x")), "a//b.json");
         assert_eq!(resolve_state_path("a//b.json", Some(""), None), "a//b.json");
+    }
+
+    #[test]
+    fn a_run_key_gives_the_session_the_id_the_script_gives() {
+        // values printed by the script: `ACCORD_RUN_KEY=<key> mint_state_id()`
+        for (key, want) in [("k1", "00b27d57"), ("run-1", "92696a18"), ("é", "531d9317"), ("a b:c", "e2dfa20d")] {
+            assert_eq!(mint_state_id(Some(key)), want, "{key}");
+            assert_eq!(mint_state_id(Some(key)), want, "the same key gives the same id every time");
+        }
+        assert_eq!(mint_state_id(Some(&"x".repeat(40))), "788963f2");
+        // no key, or an empty one: a random id
+        for key in [None, Some("")] {
+            let (a, b) = (mint_state_id(key), mint_state_id(key));
+            assert!(a.len() == 8 && a.bytes().all(|c| c.is_ascii_hexdigit()) && a != b, "{key:?}: {a} {b}");
+        }
     }
 
     #[test]

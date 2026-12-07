@@ -261,6 +261,40 @@ fn a_run_key_isolates_the_state_file() {
 }
 
 #[test]
+fn a_run_key_gives_the_session_the_same_id_every_time() {
+    let init = |key: Option<&str>| {
+        let dir = Dir::new(&format!("run_key_id_{}", key.unwrap_or("none")));
+        let mut ctx = context(dir.path(), "");
+        ctx.run_key = key.map(str::to_string);
+        let args: Vec<String> = ["init", "--specialists", "a,b", "--task", "t"].iter().map(|a| a.to_string()).collect();
+        let data = ok(&run(&args, &mut ctx));
+        let path = resolve_state_path(STATE, key, None);
+        (session(&dir, &path).state()["state_id"].as_str().unwrap().to_string(), data["messages"].clone())
+    };
+    let (id, messages) = init(Some("k1"));
+    // the id the script gives this key, so a record and a replay under one key send the same messages
+    assert_eq!(id, "00b27d57");
+    assert_eq!(init(Some("k1")), (id.clone(), messages.clone()));
+    assert!(messages["a"].as_str().unwrap().starts_with("<accord-delivery state=\"00b27d57\" "));
+    assert_ne!(init(Some("k2")).0, id);
+    // without a key, each session has an id of its own
+    assert_ne!(init(None).0, init(None).0);
+}
+
+#[test]
+fn json_nested_beyond_the_limit_is_an_error_not_a_crash() {
+    let dir = Dir::new("deep_json");
+    ok(&go(dir.path(), &["init", "--specialists", "a"], ""));
+    let before = dir.read(STATE);
+    let deep = "[".repeat(200_000);
+    for args in [&["roster", "--responses", &deep][..], &["roster", "--responses", "-"]] {
+        let e = error(&go(dir.path(), args, &deep));
+        assert!(e.starts_with("invalid JSON in ") && e.contains("recursion limit exceeded"), "{}", &e[..e.len().min(200)]);
+    }
+    assert_eq!(dir.read(STATE), before);
+}
+
+#[test]
 fn replies_that_arrive_together_are_all_recorded() {
     let dir = Dir::new("concurrent");
     let agents: Vec<String> = (0..8).map(|i| format!("ag{i}")).collect();
