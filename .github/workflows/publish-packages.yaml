@@ -42,6 +42,8 @@ jobs:
                   print(f"name={name}")
                   print(f"path={path}")
                   break
+          else:
+              raise SystemExit(f"no package for the tag {tag}")
           PY
 
   # ioc-concord has native code: its wheels are built and tested on every platform (concord-python.yaml) before they are published
@@ -79,6 +81,7 @@ jobs:
 
       # `uv build --sdist` packages the crate with cargo
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        if: needs.resolve.outputs.name == 'ioc-concord'
         with:
           cache: false
 
