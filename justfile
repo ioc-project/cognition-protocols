@@ -14,19 +14,6 @@ build:
 run:
     {{mkdocs}} serve
 
-# `just sync --ref worktree` bundles the files on disk instead of the pinned revision (it does not apply to ioc_concord: its source is no longer on main)
-# Copy the library, at the revision it is pinned to in tools/bundle.toml, into the scripts that bundle it
-sync *args:
-    python3 tools/bundle.py {{args}}
-
-# Fail if a script differs from the library revision it is pinned to
-check-sync *args:
-    python3 tools/bundle.py --check {{args}}
-
-# Test the bundler itself
-test-bundler:
-    uv run --no-project --with pytest python -m pytest tools -q -p no:cacheprovider
-
 rust := "packages/ioc-concord-rs"
 python := "packages/ioc-concord-python"
 
@@ -81,20 +68,24 @@ wheel-test:
     [ "$#" -eq 1 ] || { echo "more than one wheel in {{python}}/dist ($*): run 'just wheel' to rebuild it"; exit 1; }
     uv run --no-project --isolated --with pytest --with "$1" python -I -m pytest -q -p no:cacheprovider tests
 
+# ioc-concord, Python: stop with a message unless dist has exactly one wheel (the recipes that depend on it pass `dist/*.whl` on)
+_one-wheel:
+    #!/usr/bin/env sh
+    set -eu
+    set -- {{python}}/dist/*.whl
+    [ -e "$1" ] || { echo "no wheel in {{python}}/dist: run 'just wheel' first"; exit 1; }
+    [ "$#" -eq 1 ] || { echo "more than one wheel in {{python}}/dist ($*): run 'just wheel' to rebuild it"; exit 1; }
+
 # ioc-concord, Python: in a new environment with nothing but the wheel, check that the library and the command work
-wheel-smoke:
+wheel-smoke: _one-wheel
     cd {{python}} && uv run --no-project --isolated --with dist/*.whl python -I tests/smoke.py
 
-# Test the shared command-line library of the skill scripts, as it is on disk (on the last release of the pure-Python library)
-test-cli:
-    uv run --no-project --with pytest --with ioc-concord==0.2.0 python -m pytest protocols/concord/cli/tests -q -p no:cacheprovider
+# ioc-concord, Python: the command of the wheel, in a new environment, against the transcripts and tests of the skill scripts (protocols/concord/tests)
+test-transcripts: _one-wheel
+    uv run --no-project --isolated --with pytest --with {{python}}/dist/*.whl python -I -m pytest protocols/concord/tests -q -p no:cacheprovider
 
-# Test the skill scripts as they are checked in
-test-scripts:
-    uv run --no-project --with pytest python -m pytest protocols/concord/tests -q -p no:cacheprovider
-
-# Run all the CONCORD tests (not the sync check: that is `just check-sync`)
-test-concord: test-bundler rust-test wheel wheel-test wheel-smoke test-cli test-scripts
+# Test the ioc-concord library: the Rust crate, the Python package built from it, and its command against the transcripts of the scripts
+test-concord: rust-test wheel wheel-test wheel-smoke test-transcripts
 
 # Run the ACCORD tests: the initiator script, against the recorded transcripts
 test-accord:
