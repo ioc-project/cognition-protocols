@@ -16,11 +16,13 @@ import pytest
 import ioc_concord as ic
 
 
+# packages/ioc-concord-python, where this test lives
+PACKAGE = Path(__file__).resolve().parent.parent
 SPEC = json.dumps({"type": "string", "description": "what one option looks like"})
 
 
 def run_to_the_end(agents, opening):
-    queue = list(opening.send)
+    queue = list(opening.send) + list(opening.forward)
     while queue or any(a.due() for a in agents):
         delivered, queue = queue, []
         for text in delivered:
@@ -46,9 +48,9 @@ def run_to_the_end(agents, opening):
 
 
 def test_versions():
-    cargo = tomllib.loads((Path(__file__).parent.parent.parent / "ioc-concord-rs" / "Cargo.toml").read_text())
+    cargo = tomllib.loads((PACKAGE.parent / "ioc-concord-rs" / "Cargo.toml").read_text())
     assert ic.version() == cargo["package"]["version"] == importlib.metadata.version("ioc-concord")
-    assert ic.protocol_version() == "0.3.0"
+    assert ic.protocol_version() == "0.3.0"  # update with PROTOCOL_VERSION in packages/ioc-concord-rs/src/protocol.rs
 
 
 def test_a_run():
@@ -56,9 +58,11 @@ def test_a_run():
     opening = agents[0].start(["cost", "security"], "which plan?", "no plan", "the best plan", SPEC)
     assert any(e.event == "started" for e in opening.events)
     run_to_the_end(agents, opening)
-    report = json.loads(agents[1].report_json())
-    assert report["outcome"] == "SUCCESS"
-    assert "SUCCESS" in agents[1].ending()
+    report_json = agents[1].report_json()
+    assert report_json is not None, "the run did not produce a report"
+    assert json.loads(report_json)["outcome"] == "SUCCESS"
+    ending = agents[1].ending()
+    assert ending is not None and "SUCCESS" in ending
 
 
 def test_instructions_for_a_task():

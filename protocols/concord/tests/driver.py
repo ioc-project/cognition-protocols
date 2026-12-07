@@ -6,13 +6,13 @@
 """Plays a scripted CONCORD run through the commands `ioc-concord-initiator` and `ioc-concord-receiver` and records every
 call.
 
-The agents' judgement comes from a policy (a function of what the script printed), so a run is deterministic. What is not is
+The agents' judgement comes from a policy (a function of what the command printed), so a run is deterministic. What is not is
 normalised in the transcript: the name of the command is written as the name of the script it replaces, every UUID becomes `<UUID-n>` in the order it first appears, every `check` becomes `<CHECK>`, a time to
-come back becomes `<WAKE>` and the temporary directory `<TMP>`. What the scripts pass to each other is never normalised: only what is
+come back becomes `<WAKE>` and the temporary directory `<TMP>`. What the commands pass to each other is never normalised: only what is
 recorded.
 
 The driver is the transport and the model, and nothing else: it delivers each message to the agents the SEND (or FORWARD) section names,
-reads the TASK the script printed and answers it from the policy, as an agent would.
+reads the TASK the command printed and answers it from the policy, as an agent would.
 """
 import json
 import os
@@ -113,7 +113,7 @@ class Play:
         p = self.run.call(self.who, INITIATOR, ["start", "--participants", participants, *args],
                           before=["--relay", ",".join(self.relay)] if self.relay else [])
         assert p.returncode == 0, p.stdout + p.stderr
-        if self.takes_part:                                          # as NEXT says: the receiver script from now on, and `task` first
+        if self.takes_part:                                          # as NEXT says: the receiver command from now on, and `task` first
             self.script[self.who] = RECEIVER
             self.queue += [(t, self.who, None) for _, t in sections(p.stdout, "SEND")]
             self.answer(self.who, self.run.call(self.who, RECEIVER, ["task"]).stdout)
@@ -157,7 +157,7 @@ class Play:
                 return
             text, origin, named = self.queue.pop(0)
             self.deliver(text, origin, named)
-        raise RuntimeError("the run does not end: the policy or the scripts are wrong")
+        raise RuntimeError("the run does not end: the policy or the commands are wrong")
 
     def report(self):
         for me in [self.who] + [a for a in self.agents if a != self.who]:

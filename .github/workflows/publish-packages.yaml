@@ -42,6 +42,8 @@ jobs:
                   print(f"name={name}")
                   print(f"path={path}")
                   break
+          else:
+              raise SystemExit(f"no package for the tag {tag}")
           PY
 
   # ioc-concord has native code: its wheels are built and tested on every platform (concord-python.yaml) before they are published
@@ -69,6 +71,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
       - name: Check that the tag is the version of the crate
         if: needs.resolve.outputs.name == 'ioc-concord'
         env:
@@ -83,16 +90,12 @@ jobs:
               raise SystemExit(f"the tag {tag} is not the version {version} of the crate at this commit")
           PY
 
-      - name: Setup Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-
       - name: Install uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
       # `uv build --sdist` packages the crate with cargo
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        if: needs.resolve.outputs.name == 'ioc-concord'
         with:
           cache: false
 

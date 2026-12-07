@@ -35,7 +35,7 @@ When a skill is released (via release-please), add an entry to `docs/ai-catalog.
 
 ```json
 {
-  "identifier": "urn:air:ioc-project:skill:<skill-name>",
+  "identifier": "urn:air:ioc-project.github.io:<skill-name>:skill",
   "displayName": "<Human-readable name>",
   "description": "<One-line description>",
   "type": "application/agent-skills+zip",

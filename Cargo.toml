@@ -5,6 +5,7 @@
 # `packages/*-rs`; what the crates share is set here and inherited with `field.workspace = true`.
 [workspace]
 members = ["packages/*-rs"]
+# When the lock file is updated, the versions of the dependencies that build with the `rust-version` of the crates are preferred
 resolver = "3"
 
 [workspace.package]
