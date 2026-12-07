@@ -14,6 +14,8 @@ keywords = ["concord", "multi-agent", "negotiation", "protocol"]
 categories = ["algorithms"]
 
 [lib]
+# `cdylib` is for the Python wheel (feature `uniffi`), but Cargo cannot gate a crate type on a feature: building this crate always makes it.
+# It is not built when the crate is a dependency of another.
 crate-type = ["lib", "cdylib"]
 
 [features]

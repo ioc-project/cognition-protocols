@@ -63,7 +63,8 @@ wheel *args:
     # the symbol table kept for the bindings is more than half of the library, and of no use once they are generated
     if $zig; then
         uvx --from wheel wheel unpack --dest dist/unpacked dist/*.whl
-        find dist/unpacked -name 'libioc_concord.so' -exec strip --strip-unneeded {} +
+        stripped=$(find dist/unpacked -name 'libioc_concord.so' -print -exec strip --strip-unneeded {} +)
+        [ -n "$stripped" ] || { echo "libioc_concord.so not found in the wheel: its symbol table was not stripped"; exit 1; }
         rm dist/*.whl
         uvx --from wheel wheel pack --dest-dir dist dist/unpacked/*
         rm -r dist/unpacked
@@ -72,8 +73,13 @@ wheel *args:
 
 # ioc-concord, Python: install the wheel in a new environment and run the tests of the package
 wheel-test:
-    @ls {{python}}/dist/*.whl >/dev/null 2>&1 || { echo "no wheel in {{python}}/dist: run 'just wheel' first"; exit 1; }
-    cd {{python}} && uv run --no-project --isolated --with pytest --with dist/*.whl python -I -m pytest -q -p no:cacheprovider tests
+    #!/usr/bin/env sh
+    set -eu
+    cd {{python}}
+    set -- dist/*.whl
+    [ -e "$1" ] || { echo "no wheel in {{python}}/dist: run 'just wheel' first"; exit 1; }
+    [ "$#" -eq 1 ] || { echo "more than one wheel in {{python}}/dist ($*): run 'just wheel' to rebuild it"; exit 1; }
+    uv run --no-project --isolated --with pytest --with "$1" python -I -m pytest -q -p no:cacheprovider tests
 
 # Test the shared command-line library of the skill scripts, as it is on disk (on the last release of the pure-Python library)
 test-cli:

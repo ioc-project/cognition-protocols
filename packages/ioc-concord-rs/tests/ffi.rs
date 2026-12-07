@@ -5,7 +5,7 @@
 #![cfg(feature = "uniffi")]
 //! The API for other languages: a run between two agents through the types a foreign caller sees.
 
-use ioc_concord::ffi::{refusal, settled, Agent, ConcordError, Number, Relay, ScoreInput, Task};
+use ioc_concord::ffi::{refusal, settled, Agent, ConcordError, Number, Relay, ScoreInput, Step, Task};
 use serde_json::json;
 
 fn spec() -> String {
@@ -20,17 +20,23 @@ fn int(value: i64) -> Number {
     Number::Int { value }
 }
 
+/// What a plain agent sends: it is not the centre of a star, so it has nothing to forward.
+fn sent(step: Step) -> Vec<String> {
+    assert!(step.forward.is_empty(), "an agent that is not a centre does not forward");
+    step.send
+}
+
 #[test]
 fn a_run_ends_in_success() {
     let agents = [Agent::new("cost".into(), None).unwrap(), Agent::new("security".into(), None).unwrap()];
     let opening = agents[0]
         .start(names(&["cost", "security"]), "which plan?".into(), "no plan".into(), "the best plan".into(), spec(), None, None, None)
         .unwrap();
-    let mut queue = opening.send;
+    let mut queue = sent(opening);
     while !queue.is_empty() || agents.iter().any(|a| !a.due().unwrap().is_empty()) {
         for text in std::mem::take(&mut queue) {
             for agent in &agents {
-                queue.extend(agent.receive(text.clone(), None).unwrap().send);
+                queue.extend(sent(agent.receive(text.clone(), None).unwrap()));
             }
         }
         for agent in &agents {
@@ -49,7 +55,7 @@ fn a_run_ends_in_success() {
                         agent.submit_repair(run_id, "plan B".into(), "facts".into(), int(90), "why".into(), None).unwrap()
                     }
                 };
-                queue.extend(step.send);
+                queue.extend(sent(step));
             }
         }
     }
