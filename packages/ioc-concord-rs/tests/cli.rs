@@ -167,6 +167,35 @@ fn the_message_that_opens_the_run_gives_a_task_with_the_brief_once() {
 }
 
 #[test]
+fn an_error_about_a_file_names_it_as_typed_and_says_where_it_is_when_that_is_elsewhere() {
+    let init = init_text(60, 3, &["a", "b"]);
+    // the lock file is a folder: it cannot be locked
+    let d = Dir::new("lock_named");
+    std::fs::create_dir_all(d.path("s/concord-state-a.json.lock")).unwrap();
+    let out = d.rec("a", &["--state-dir", "s", "receive"], Some(&init));
+    let said = format!("{}{}", out.stdout, out.stderr);
+    let at = d.path("s/concord-state-a.json.lock");
+    assert!(
+        said.contains(&format!("cannot lock s/concord-state-a.json.lock (at {}): Is a directory", at.display())),
+        "typed first, then where it is, then what the system says: {said}"
+    );
+    // an absolute folder is where it was typed: nothing to add
+    let abs = Dir::new("lock_named_abs");
+    let folder = abs.path("s");
+    std::fs::create_dir_all(folder.join("concord-state-a.json.lock")).unwrap();
+    let out = abs.rec("a", &["--state-dir", folder.to_str().unwrap(), "receive"], Some(&init));
+    let said = format!("{}{}", out.stdout, out.stderr);
+    let typed = folder.join("concord-state-a.json.lock");
+    assert!(said.contains(&format!("cannot lock {}: Is a directory", typed.display())), "{said}");
+    // the folder of the state is named the same way
+    let blocked = Dir::new("folder_named");
+    std::fs::write(blocked.path("s"), "a file where the folder should be").unwrap();
+    let out = blocked.rec("a", &["--state-dir", "s", "receive"], Some(&init));
+    let said = format!("{}{}", out.stdout, out.stderr);
+    assert!(said.contains(&format!("cannot make the folder s (at {}): ", blocked.path("s").display())), "{said}");
+}
+
+#[test]
 fn standard_input_is_required_where_a_command_reads_it() {
     let d = Dir::new("stdin");
     let out = d.rec("a", &["receive"], Some("  \n"));

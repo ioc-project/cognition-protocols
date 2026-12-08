@@ -34,7 +34,7 @@ A protocol asks a store for `load` and `save` only. The `Store` trait is the bac
 
 | Backend | Module | Keeps |
 |---|---|---|
-| `FileStore<C>` | `store::file` | the state in one file, as the text its `Codec` writes; a save is atomic and durable (a temporary file, synced, renamed over the old one, the folder synced) |
+| `FileStore<C>` | `store::file` | the state in one file, as the text its `Codec` writes; a save is atomic and durable (a temporary file, synced, renamed over the old one; then the folder is synced, as far as the filesystem can: that part is best effort, and its failure is not a failed save) |
 | `MemoryStore<S>` | `store::memory` | the state value in memory, shared by the clones of the store; `MemoryStore::refusing` fails chosen saves, for tests |
 
 A `Codec` turns a state into text and back: the format and the defaults a loaded state is merged over. `JsonCodec` is `serde_json`
