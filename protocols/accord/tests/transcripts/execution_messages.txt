@@ -615,7 +615,10 @@ out|         "uncovered": [],
 out|         "checks": []
 out|       },
 out|       "flagged_items": [
-out|         "ambiguous_term: error_rate"
+out|         "ambiguous_term: error_rate",
+out|         "coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be detected",
+out|         "coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be ⏎
+out| detected"
 out|       ]
 out|     },
 out|     "gaps": []
@@ -660,7 +663,9 @@ out|     "message": "EXECUTION_REQUEST\n\nActivate your `accord-receiver` skill 
 out| EXECUTION_REQUEST\nhandler before starting the assignment. Report values in the units fixed by the\ncontract ⏎
 out| Glossary, complete the acceptance checks assigned to you in the\nVerifiable Objective, and begin your reply with ⏎
 out| `LOCK_STATUS: RECEIVED`.\n\nLOCKED_INTENT_CONTRACT: {\"flagged_items\":[\"ambiguous_term: ⏎
-out| error_rate\"],\"glossary\":[{\"agents\":[\"telemetry\",\"database\"],\"definition\":\"deployment ⏎
+out| error_rate\",\"coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be ⏎
+out| detected\",\"coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be ⏎
+out| detected\"],\"glossary\":[{\"agents\":[\"telemetry\",\"database\"],\"definition\":\"deployment ⏎
 out| id\",\"status\":\"agreed\",\"term\":\"rollback_target\"},{\"status\":\"flagged\",\"term\":\"error_rate\",\"variant⏎
 out| s\":[{\"agent\":\"telemetry\",\"definition\":\"failed HTTP requests divided by total requests, a fraction between ⏎
 out| 0 and 1\"},{\"agent\":\"database\",\"definition\":\"failed statements as a percentage of statements executed, 0 ⏎
@@ -692,7 +697,9 @@ out|     "message": "EXECUTION_REQUEST\n\nActivate your `accord-receiver` skill 
 out| EXECUTION_REQUEST\nhandler before starting the assignment. Report values in the units fixed by the\ncontract ⏎
 out| Glossary, complete the acceptance checks assigned to you in the\nVerifiable Objective, and begin your reply with ⏎
 out| `LOCK_STATUS: RECEIVED`.\n\nLOCKED_INTENT_CONTRACT: {\"flagged_items\":[\"ambiguous_term: ⏎
-out| error_rate\"],\"glossary\":[{\"agents\":[\"telemetry\",\"database\"],\"definition\":\"deployment ⏎
+out| error_rate\",\"coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be ⏎
+out| detected\",\"coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be ⏎
+out| detected\"],\"glossary\":[{\"agents\":[\"telemetry\",\"database\"],\"definition\":\"deployment ⏎
 out| id\",\"status\":\"agreed\",\"term\":\"rollback_target\"},{\"status\":\"flagged\",\"term\":\"error_rate\",\"variant⏎
 out| s\":[{\"agent\":\"telemetry\",\"definition\":\"failed HTTP requests divided by total requests, a fraction between ⏎
 out| 0 and 1\"},{\"agent\":\"database\",\"definition\":\"failed statements as a percentage of statements executed, 0 ⏎
@@ -724,7 +731,9 @@ out|     "message": "EXECUTION_REQUEST\n\nActivate your `accord-receiver` skill 
 out| EXECUTION_REQUEST\nhandler before starting the assignment. Report values in the units fixed by the\ncontract ⏎
 out| Glossary, complete the acceptance checks assigned to you in the\nVerifiable Objective, and begin your reply with ⏎
 out| `LOCK_STATUS: RECEIVED`.\n\nLOCKED_INTENT_CONTRACT: {\"flagged_items\":[\"ambiguous_term: ⏎
-out| error_rate\"],\"glossary\":[{\"agents\":[\"telemetry\",\"database\"],\"definition\":\"deployment ⏎
+out| error_rate\",\"coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be ⏎
+out| detected\",\"coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be ⏎
+out| detected\"],\"glossary\":[{\"agents\":[\"telemetry\",\"database\"],\"definition\":\"deployment ⏎
 out| id\",\"status\":\"agreed\",\"term\":\"rollback_target\"},{\"status\":\"flagged\",\"term\":\"error_rate\",\"variant⏎
 out| s\":[{\"agent\":\"telemetry\",\"definition\":\"failed HTTP requests divided by total requests, a fraction between ⏎
 out| 0 and 1\"},{\"agent\":\"database\",\"definition\":\"failed statements as a percentage of statements executed, 0 ⏎
