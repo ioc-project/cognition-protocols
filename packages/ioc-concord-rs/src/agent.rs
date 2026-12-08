@@ -637,6 +637,16 @@ impl Agent {
         self.run_of(run_id).map(status_of)
     }
 
+    /// Whether a run is active for this agent: from the moment it accepts a `<concord-init>` until it has its outcome (`SUCCESS`,
+    /// `BEST_EFFORT` or `ABORTED`) and, unless it is the reporter, holds the result of the reporter. A run that aborts or is cancelled
+    /// ends at once.
+    ///
+    /// This is the A2A binding's "active": a host does not move the transport's task to a terminal state while it is true.
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        self.state.active_run().is_some()
+    }
+
     /// What the agent's model reads when a run is over: `guidance::render_end` of its report (the active run when `run_id` is None; None
     /// when there is none).
     #[must_use]

@@ -1,0 +1,4 @@
+{
+  "text": "<concord-init-reply version=\"0.3.0\" from=\"cost\" run_id=\"11111111-1111-4111-8111-111111111111\" uuid=\"a0000000-0000-4000-8000-000000000002\" check=\"e9ba87d8\">\n  <anchors>\n    <raw_reject>10.0</raw_reject>\n    <raw_ideal>90.0</raw_ideal>\n  </anchors>\n  <proposal id=\"seed-cost\">\n    <candidate>cache the answers</candidate>\n    <rationale>cheap &amp; fast</rationale>\n    <score>\n      <raw>82.5</raw>\n      <reasoning>good for cost</reasoning>\n    </score>\n  </proposal>\n</concord-init-reply>",
+  "mediaType": "application/vnd.ioc-project.concord+xml"
+}

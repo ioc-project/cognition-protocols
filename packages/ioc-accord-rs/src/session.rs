@@ -172,6 +172,11 @@ impl Session {
 
     /// `handle`: record one reply of an agent, and advance the phase when every specialist has replied. `required_knowledge` and
     /// `objective_clauses`, when given (and not JSON `null`), are stored first, for VERIFY.
+    ///
+    /// A task status that carries no ACCORD Part (over A2A, the specialist answered in prose) is passed as `handle(agent, "")`. An empty
+    /// reply has no delivery header, so it is a reply that does not echo it: refused the first time, and the second time recorded, as the
+    /// reply of an agent that has nothing to contribute, with an `unverified_reply` defect against that agent and phase. (The roster merge
+    /// of CONVENE writes the defects of the roster over the list, so in that phase the defect does not outlive it.)
     pub fn handle(
         &mut self,
         agent: &str,

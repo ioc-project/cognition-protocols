@@ -1,0 +1,4 @@
+{
+  "text": "<concord-score version=\"0.3.0\" from=\"cost\" run_id=\"11111111-1111-4111-8111-111111111111\" uuid=\"a0000000-0000-4000-8000-000000000004\" check=\"f7eabee2\">\n  <score candidate_id=\"seed-security\">\n    <raw>41.5</raw>\n    <reasoning>risky &amp; slow</reasoning>\n  </score>\n  <score candidate_id=\"r1-security\">\n    <raw>60.0</raw>\n    <reasoning>better</reasoning>\n  </score>\n</concord-score>",
+  "mediaType": "application/vnd.ioc-project.concord+xml"
+}

@@ -1,0 +1,4 @@
+{
+  "text": "<accord-delivery state=\"a1b2c3d4\" check=\"3d988fbb\"></accord-delivery>\n\nGROUND_REQUEST\n\nActivate your `accord-receiver` skill and follow its GROUND_REQUEST handler.\n\nKEY_TERMS: [\n  \"error_rate\",\n  \"latency\"\n]",
+  "mediaType": "application/vnd.ioc-project.accord"
+}

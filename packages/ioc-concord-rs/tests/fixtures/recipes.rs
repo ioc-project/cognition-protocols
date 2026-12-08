@@ -32,7 +32,7 @@ pub const RUN: &str = "11111111-1111-4111-8111-111111111111";
 const OTHER_RUN: &str = "22222222-2222-4222-8222-222222222222";
 
 /// What is generated, by the name of the file or folder under the fixtures directory. The README is not.
-pub const GENERATED: [&str; 4] = ["wire", "state", "check.json", "patterns.json"];
+pub const GENERATED: [&str; 5] = ["wire", "state", "a2a", "check.json", "patterns.json"];
 
 /// The schema of the runs of the fixtures, for the messages that carry a candidate.
 pub fn spec() -> Value {
@@ -634,6 +634,14 @@ pub fn generate() -> (BTreeMap<String, String>, Vec<String>) {
         }
     }
     files.insert("wire/valid.json".to_string(), json_text(&Value::Array(cases)));
+
+    // the A2A binding: a Part of each message of the wire fixtures (the document verbatim, as the binding says), and the AgentCard skill
+    // (not the two inits that leave parameters out: they are the same kind as `init`)
+    for (name, doc, _, _) in base.iter().filter(|(name, ..)| !name.starts_with("init-defaults") && !name.starts_with("init-with-")) {
+        let part = json!({"text": doc, "mediaType": ioc_concord::binding::MEDIA_TYPE});
+        files.insert(format!("a2a/part-{name}.json"), json_text(&part));
+    }
+    files.insert("a2a/skill.json".to_string(), json_text(&ioc_concord::binding::skill()));
 
     // the messages that must be refused: each is refused or the generation says so
     let mut why = Vec::new();

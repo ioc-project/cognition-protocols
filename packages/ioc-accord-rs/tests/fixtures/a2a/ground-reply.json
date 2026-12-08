@@ -1,0 +1,4 @@
+{
+  "text": "<accord-delivery state=\"a1b2c3d4\" check=\"3d988fbb\"></accord-delivery>\n\n{\"agent\":\"telemetry\",\"units\":{\"error_rate\":\"fraction 0-1\",\"latency\":\"time in milliseconds taken to answer one request\"}}",
+  "mediaType": "application/vnd.ioc-project.accord"
+}

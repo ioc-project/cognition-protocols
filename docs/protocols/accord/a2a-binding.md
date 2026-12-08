@@ -17,8 +17,9 @@ Protocol semantics — the five phases, the merge rules, the Intent Contract —
 defined in the [ACCORD overview](index.md). The message formats are those of the
 [`ioc-accord`](https://github.com/ioc-project/cognition-protocols/tree/main/packages/ioc-accord-rs) library and are
 shown below. The [`accord-receiver`](https://github.com/ioc-project/cognition-protocols/blob/main/protocols/accord/skills/accord-receiver/SKILL.md)
-skill is one way to implement the specialist side; a specialist conforms to this binding without it
-installed.
+skill is one way to implement the specialist side, and the [`ioc_accord::guidance`](https://github.com/ioc-project/cognition-protocols/blob/main/packages/ioc-accord-rs/src/guidance.rs) module of the library is another: it
+writes the handler of each request and the reply format it asks for, with no skill installed. A specialist conforms to this
+binding without either.
 
 !!! note "Phase numbering"
     This page numbers the phases as the [overview](index.md) does: CONVENE 1, FRAME 2, GROUND 3,
@@ -317,7 +318,8 @@ Prose around the JSON object and a Markdown fence are tolerated; the object is r
 
 The initiator MUST NOT treat a task status message that contains no
 `application/vnd.ioc-project.accord` Part as an ACCORD reply. It asks again as for a reply without
-a header.
+a header: `Session::handle(agent, "")` of the library does exactly that (refused the first time, recorded with an
+`unverified_reply` defect on the second).
 
 ### Liveness
 
@@ -379,4 +381,5 @@ and policy for a specialist that stays silent or keeps sending refused replies, 
 - [ACCORD](index.md) — protocol overview, phases and guarantees
 - [CONCORD A2A binding](../concord/a2a-binding.md) — the binding for the decision protocol that ACCORD hands off to
 - [`accord-receiver` skill](https://github.com/ioc-project/cognition-protocols/blob/main/protocols/accord/skills/accord-receiver/SKILL.md) — a reference implementation of the specialist handlers and reply schemas
+- [`ioc_accord::guidance`](https://github.com/ioc-project/cognition-protocols/blob/main/packages/ioc-accord-rs/src/guidance.rs) — the same handlers and reply formats as library functions (`render_task`), for a host that has no skill installed
 - [`ioc-accord`](https://github.com/ioc-project/cognition-protocols/tree/main/packages/ioc-accord-rs) — the initiator library and command

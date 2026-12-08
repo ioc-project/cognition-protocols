@@ -10,6 +10,11 @@ default:
 build:
     {{mkdocs}} build --strict --site-dir .build/site
 
+# Remove the build output: the Rust target folder, the documentation site (.build) and the Python wheels
+clean:
+    cargo clean
+    rm -rf .build {{python}}/dist
+
 # Serve the documentation site with live reload
 run:
     {{mkdocs}} serve
