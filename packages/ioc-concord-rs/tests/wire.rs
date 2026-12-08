@@ -415,6 +415,31 @@ fn a_message_that_does_not_start_with_an_angle_bracket_is_refused_and_never_pani
     }
 }
 
+#[test]
+fn a_message_is_told_malformed_when_it_is_not_xml_and_invalid_when_it_breaks_a_rule() {
+    use ioc_protocol::message::{Decode, ErrorKind};
+    let cut = score()[..score().find("uuid").unwrap()].to_string();
+    let mismatched = format!("<concord-score version=\"0.3.0\" from=\"alice\" run_id=\"{RUN}\" uuid=\"{RUN}\"><a></b></concord-score>");
+    let cases: [(String, ErrorKind); 8] = [
+        ("not xml at all".into(), ErrorKind::Malformed),
+        ("\u{feff}<concord-score/>".into(), ErrorKind::Malformed),
+        (cut, ErrorKind::Malformed),
+        (mismatched, ErrorKind::Malformed),
+        ("<unknown/>".into(), ErrorKind::Invalid),
+        ("<concord-score/>".into(), ErrorKind::Invalid),
+        (format!("{}<!-- no -->", score()), ErrorKind::Invalid),
+        (score().replace("from=\"cost\"", "from=\"no spaces allowed\""), ErrorKind::Invalid),
+    ];
+    for (doc, kind) in cases {
+        let err = Message::decode(&doc, None).unwrap_err();
+        assert_eq!(err.kind(), kind, "{doc:?}: {err}");
+        // the words are the ones `parse_message` has for it
+        assert_eq!(err.message(), parse_message(&doc, None).unwrap_err().message(), "{doc:?}");
+    }
+    let doc = score();
+    assert_eq!(Message::decode(&doc, None).unwrap(), parse(&doc));
+}
+
 // --- the author's responsibility --------------------------------------------
 
 #[test]

@@ -5,7 +5,9 @@
 //! The file backend: a state kept in one file, as the text its `Codec` writes.
 //!
 //! A save writes a temporary file next to it, makes it reach the disk, and renames it over the old one, so a reader (or a crash) never
-//! sees half a state. The rename gives the file a new identity: serialise writers with a lock on a separate file (`lock`), not on this
+//! sees half a state. Once the rename is done the new state is the saved state, so the save succeeded: making the rename reach the disk
+//! too (syncing the folder) is best effort, because some filesystems cannot sync a folder, and a save that reports a failure must have
+//! left the state it found. The rename gives the file a new identity: serialise writers with a lock on a separate file (`lock`), not on this
 //! one. It also gives the file the permissions of a new one, and replaces a symbolic link at the path instead of writing through it. A
 //! program that writes the same file in place under a lock on the file itself (the ACCORD script) is not excluded by that lock: keep one
 //! way of writing a state.
@@ -77,21 +79,33 @@ impl<C: Codec> Store for FileStore<C> {
 }
 
 /// Replace the file `path` with `bytes`, all or nothing: they are written to a temporary file next to it, which reaches the disk and is
-/// renamed over `path`, and the rename reaches the disk too. On a failure the temporary file is removed and `path` is as it was.
+/// renamed over `path`. On a failure the temporary file is removed and `path` is as it was. Once the rename is done the save has
+/// succeeded; the rename is then made to reach the disk too, as far as the filesystem can (`commit`).
 ///
 /// # Errors
 ///
-/// The I/O error of the write, the sync or the rename.
+/// The I/O error of the write or the rename.
 fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // a name of its own for each write: two stores of one process that write the same file name must not meet in one temporary file
     static WRITES: AtomicU64 = AtomicU64::new(0);
     let tmp = path.with_file_name(format!(".{name}.{}.{}.tmp", std::process::id(), WRITES.fetch_add(1, Ordering::Relaxed)));
-    let written = write_durably(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path)).and_then(|()| sync_dir(path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+    commit(&tmp, path, bytes, sync_dir)
+}
+
+/// The steps of `write_atomic`, with the sync of the folder as a parameter: `bytes` to `tmp`, `tmp` renamed over `path`, then `sync`.
+///
+/// A failure before the rename is the failure of the save, and removes `tmp`. A failure of `sync` is not: the new state is where the old
+/// one was, and a caller told that the save failed would be told the opposite of what happened. What it costs is that a crash right
+/// then can bring the old state back.
+fn commit(tmp: &Path, path: &Path, bytes: &[u8], sync: impl FnOnce(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
+    let renamed = write_durably(tmp, bytes).and_then(|()| std::fs::rename(tmp, path));
+    if renamed.is_err() {
+        let _ = std::fs::remove_file(tmp);
+        return renamed;
     }
-    written
+    let _ = sync(path);
+    Ok(())
 }
 
 /// Write `bytes` to `path` and make them reach the disk before the file is renamed over the old state: without it a crash can leave a file
@@ -103,7 +117,7 @@ fn write_durably(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// Make the rename of the file `path` reach the disk too: the directory that holds it is what changed. Nothing on a platform where a
-/// directory cannot be opened to be synced.
+/// directory cannot be opened to be synced; on a filesystem that cannot sync one, an error that `commit` leaves alone.
 ///
 /// # Errors
 ///
@@ -233,6 +247,42 @@ pub(crate) mod tests {
         s.save(&json!({})).unwrap();
         let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o7777;
         assert_eq!(mode(&s.path), mode(&plain));
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_synced_is_not_a_failed_save() {
+        let dir = TempDir::new("sync_fails");
+        let path = dir.path().join("state.json");
+        let tmp = dir.path().join(".state.json.tmp");
+        std::fs::write(&path, "old").unwrap();
+        let synced = std::cell::Cell::new(false);
+        let sync = |p: &Path| {
+            assert_eq!(p, path, "the folder of the file that was replaced is what is synced");
+            synced.set(true);
+            Err(std::io::Error::from_raw_os_error(22))
+        };
+        commit(&tmp, &path, b"new", sync).unwrap();
+        assert!(synced.get());
+        assert_eq!(std::fs::read(&path).unwrap(), b"new", "the new state is the saved one");
+        assert_eq!(dir.names(), ["state.json"], "and the temporary file is the state file now");
+    }
+
+    #[test]
+    fn a_failure_before_the_rename_is_a_failed_save_and_the_folder_is_not_synced() {
+        let dir = TempDir::new("before_rename");
+        let path = dir.path().join("state.json");
+        std::fs::write(&path, "old").unwrap();
+        // the temporary file cannot be made in a folder that is not there
+        let missing = dir.path().join("no/such/.state.json.tmp");
+        let err = commit(&missing, &path, b"new", |_| panic!("nothing was renamed")).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
+        // the rename is refused over a folder: the temporary file is removed
+        let target = dir.path().join("a_folder");
+        std::fs::create_dir(&target).unwrap();
+        let tmp = dir.path().join(".a_folder.tmp");
+        assert!(commit(&tmp, &target, b"new", |_| panic!("nothing was renamed")).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+        assert_eq!(dir.names(), ["a_folder", "state.json"]);
     }
 
     #[test]

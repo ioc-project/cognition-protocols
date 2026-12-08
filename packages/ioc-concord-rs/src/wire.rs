@@ -1115,14 +1115,43 @@ fn parse_cancel(root: Element) -> Result<CancelBody> {
 /// or an attribute, holds a value out of its range, or breaks the schema `spec`.
 pub fn parse_message(doc: &str, spec: Option<&Value>) -> Result<Message> {
     let doc = trim_ws(doc);
+    let tree = open(doc).map_err(Refusal::into_error)?;
+    read_tree(doc, &tree, spec)
+}
+
+/// Why the text of a message did not become a document.
+enum Refusal {
+    /// It is not well-formed XML: it does not start with `<`, or the parser refuses it.
+    NotXml(ConcordError),
+    /// It is refused as a message before it is parsed: it holds what a message does not hold, or nests too deep.
+    Rule(ConcordError),
+}
+
+impl Refusal {
+    fn into_error(self) -> ConcordError {
+        match self {
+            Refusal::NotXml(e) | Refusal::Rule(e) => e,
+        }
+    }
+}
+
+/// The document of the text `doc` of a message, which is trimmed already, or why there is none. The order of the checks is the one of the
+/// Order of checks: what a message may not hold is refused before the parser sees it.
+fn open(doc: &str) -> std::result::Result<Document<'_>, Refusal> {
     if !doc.starts_with('<') {
-        return invalid("the message is not well-formed XML: it does not start with <");
+        return Err(Refusal::NotXml(ConcordError::invalid_message("the message is not well-formed XML: it does not start with <")));
     }
     if doc.contains("<!") || doc.contains("<?") {
-        return invalid("a message holds no comments, CDATA sections, processing instructions or declarations");
+        return Err(Refusal::Rule(ConcordError::invalid_message(
+            "a message holds no comments, CDATA sections, processing instructions or declarations",
+        )));
     }
-    check_depth(doc)?;
-    let tree = Document::parse(doc).map_err(|exc| ConcordError::invalid_message(format!("the message is not well-formed XML: {exc}")))?;
+    check_depth(doc).map_err(Refusal::Rule)?;
+    Document::parse(doc).map_err(|exc| Refusal::NotXml(ConcordError::invalid_message(format!("the message is not well-formed XML: {exc}"))))
+}
+
+/// The message in the document `tree` of the text `doc` (trimmed), validated: `parse_message` after the text has become a document.
+fn read_tree(doc: &str, tree: &Document<'_>, spec: Option<&Value>) -> Result<Message> {
     let root = tree.root_element();
     let tag = name_of(root);
     let kind = match Kind::from_tag(tag).filter(|_| root.tag_name().namespace().is_none()) {
@@ -1154,13 +1183,19 @@ pub fn parse_message(doc: &str, spec: Option<&Value>) -> Result<Message> {
     Ok(Message { version, from, run_id, uuid, check: check_of(doc), body })
 }
 
-/// A CONCORD message is decoded by `parse_message`, with the candidate schema of the run when the caller has it:
-/// `ioc_protocol::message::read::<Message>(text, locate, spec)` locates it in a text, then reads it. Every refusal is `Invalid`, with
-/// the reason a receiver puts in its error.
+/// A CONCORD message is decoded as `parse_message` reads it, with the candidate schema of the run when the caller has it:
+/// `ioc_protocol::message::read::<Message>(text, locate, spec)` locates it in a text, then reads it. A document that is not well-formed XML
+/// is `Malformed`; one that is, and breaks a rule of the protocol (an unknown message, a missing field, a value out of its range, a
+/// schema the candidate breaks), is `Invalid`. Either way the message is the reason a receiver puts in its error.
 impl Decode for Message {
     type Context<'a> = Option<&'a Value>;
 
     fn decode(doc: &str, spec: Option<&Value>) -> std::result::Result<Self, MessageError> {
-        parse_message(doc, spec).map_err(|exc| MessageError::invalid(exc.message()))
+        let doc = trim_ws(doc);
+        let tree = open(doc).map_err(|refusal| match refusal {
+            Refusal::NotXml(exc) => MessageError::malformed(exc.message()),
+            Refusal::Rule(exc) => MessageError::invalid(exc.message()),
+        })?;
+        read_tree(doc, &tree, spec).map_err(|exc| MessageError::invalid(exc.message()))
     }
 }

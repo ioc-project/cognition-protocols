@@ -9,14 +9,22 @@
 
 use sha2::{Digest, Sha256};
 
-/// The number of hex characters of a fingerprint.
+/// The number of hex characters of a fingerprint: any length up to the 64 of a whole SHA-256, odd or even.
 pub const CHECK_LEN: usize = 8;
+
+const _: () = assert!(CHECK_LEN <= 64, "a fingerprint is at most the 64 hex characters of a SHA-256");
 
 /// The fingerprint of `text`: the first `CHECK_LEN` lowercase hex characters of the SHA-256 of its UTF-8 bytes.
 #[must_use]
 pub fn short_digest(text: &str) -> String {
-    let digest = Sha256::digest(text.as_bytes());
-    digest.iter().take(CHECK_LEN / 2).map(|b| format!("{b:02x}")).collect()
+    digest_prefix(text, CHECK_LEN)
+}
+
+/// The first `len` (at most 64) lowercase hex characters of the SHA-256 of `text`. Two hex characters make a byte, so a prefix is cut from
+/// the whole digest, not counted in bytes: an odd `len` is as long as it says.
+fn digest_prefix(text: &str, len: usize) -> String {
+    let hex: String = Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    hex[..len].to_string()
 }
 
 /// `text` without the characters `is_space` says are whitespace: the text a whitespace-blind fingerprint is computed over.
@@ -34,6 +42,16 @@ mod tests {
         assert_eq!(short_digest(""), "e3b0c442");
         assert_eq!(short_digest("abc"), "ba7816bf");
         assert_eq!(short_digest("é").len(), CHECK_LEN);
+    }
+
+    #[test]
+    fn a_prefix_is_as_long_as_it_says_whatever_its_length() {
+        let whole = digest_prefix("abc", 64);
+        assert_eq!(whole, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        for len in [0, 1, 7, 8, 9, 63, 64] {
+            assert_eq!(digest_prefix("abc", len), whole[..len], "{len}");
+        }
+        assert_eq!(digest_prefix("abc", CHECK_LEN), short_digest("abc"));
     }
 
     #[test]
