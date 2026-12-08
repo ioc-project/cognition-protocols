@@ -115,6 +115,7 @@ script.
 | `algorithms` | the merges: roster, frame clusters and coverage (Good-Turing, Chao1), glossary, set covers, the contract |
 | `state` | the blank state, loading with defaults, the state file and its `StateCodec`, `resolve_state_path` |
 | `messages` | the request of each phase, the delivery check (`Delivery`, an `Encode`), the execution request |
+| `guidance` | what a model is told, with no skill installed: `render_task` (the handler of a request, its rules, and the request unchanged), `Task`, `RUN_DESCRIPTION`, `INITIATOR_GUIDANCE`; and for the initiator's model, the lists VERIFY needs (`render_verify_inputs`, `read_verify_inputs`) and the assignment of a specialist (`render_assignment`, `read_assignment`) |
 | `session` | `Session` and the commands |
 | `cli` | the `ioc-accord` command (feature `cli`) |
 

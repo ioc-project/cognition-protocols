@@ -51,7 +51,7 @@ Do not use data tools during any ACCORD phase. Tools belong in
 
 ## MANDATORY — echo the delivery line
 
-Every phase request above begins with a line like:
+Every phase request begins with a line like:
 
 ```
 <accord-delivery state="a1b2c3d4" check="9f2c71ab"></accord-delivery>
