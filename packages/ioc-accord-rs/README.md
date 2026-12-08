@@ -42,7 +42,9 @@ carried no delivery check) keeps the state as the refusal left it, because the a
 too, as the script does.
 
 `state::resolve_state_path(path, run_key, state_dir)` is the script's isolation of the state file under `$ACCORD_RUN_KEY`, as a pure
-function: the caller reads the environment and creates the folder.
+function: the caller reads the environment and creates the folder. To keep the state in a file, use the `FileStore` of
+[`ioc-protocol`](../ioc-protocol-rs) with `state::StateCodec` (the script's text, loaded over the blank state), and its `FileLock` to
+serialise the commands of one session.
 
 ## Differences from the script
 
@@ -56,10 +58,19 @@ The behaviour is the script's, quirks included. What differs:
   surrogates, nesting deeper than 128; an integer beyond 64 bits is read as a float.
 * Where the script fails with a Python exception (a reply whose `holds` is a number, a hand-edited state), the error carries Python
   3.15's text for the common cases; for a state edited into another shape the text may differ.
+* A state kept with the `FileStore` of `ioc-protocol` is replaced by a rename on each save, and the commands of a session are serialised
+  by a lock on `<state>.lock`. The script writes the state file in place, under a lock on the state file itself. The two files are the
+  same, but the two locks are not: a script and this library working on one session at once do not exclude each other, and a write of
+  the script to the file that a rename has just replaced is lost without an error. Use one implementation for a session. The rename
+  also gives the file the permissions of a new one, and replaces a symbolic link at the path instead of writing through it.
 * The `repr()` of a string inside a non-string field (`str(["a"])`) decides which characters are printable from the Unicode categories
   of control, separator and format characters, not from Python's full Unicode database.
 
 ## Modules
+
+What the protocol libraries share is in [`ioc-protocol`](../ioc-protocol-rs): the fence and the prose around a reply, escaping, the
+short fingerprint, the path under a run key, and the state backends. This crate keeps the messages, the state and the wording of the
+script.
 
 | Module | Contents |
 |---|---|
@@ -70,8 +81,8 @@ The behaviour is the script's, quirks included. What differs:
 | `similarity` | `normalize_text`, `SequenceMatcher`, `similarity` |
 | `ingest` | reading the replies of each phase |
 | `algorithms` | the merges: roster, frame clusters and coverage (Good-Turing, Chao1), glossary, set covers, the contract |
-| `state` | the blank state, loading with defaults, the state file, `resolve_state_path` |
-| `messages` | the request of each phase, the delivery check, the execution request |
+| `state` | the blank state, loading with defaults, the state file and its `StateCodec`, `resolve_state_path` |
+| `messages` | the request of each phase, the delivery check (`Delivery`, an `Encode`), the execution request |
 | `session` | `Session` and the commands |
 
 ## Tests

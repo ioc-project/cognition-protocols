@@ -341,10 +341,10 @@ name = "ioc-accord"
 version = "0.1.0"
 dependencies = [
  "indexmap",
+ "ioc-protocol",
  "regex",
  "serde",
  "serde_json",
- "sha2",
  "uuid",
 ]
 
@@ -353,6 +353,7 @@ name = "ioc-concord"
 version = "0.3.0"
 dependencies = [
  "indexmap",
+ "ioc-protocol",
  "libc",
  "regex",
  "roxmltree",
@@ -360,6 +361,17 @@ dependencies = [
  "serde_json",
  "sha2",
  "uniffi",
+ "uuid",
+]
+
+[[package]]
+name = "ioc-protocol"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "roxmltree",
+ "serde_json",
+ "sha2",
  "uuid",
 ]
 

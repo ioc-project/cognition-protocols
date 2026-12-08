@@ -10,9 +10,9 @@
 //! exclusive lock on `concord-state-<me>.json.lock` for as long as it looks at or changes the state, so two calls on one state, from
 //! either role, run one after the other.
 
-use std::fs::{File, OpenOptions};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use ioc_protocol::lock::{lock_path as lock_path_of, FileLock};
 use serde_json::{json, Value};
 
 use crate::agent::{Agent, Step};
@@ -74,7 +74,17 @@ pub(crate) struct Session<'a> {
     pub side: Value,
     side_before: Value,
     side_store: FileStore,
-    _lock: File,
+    _lock: FileLock,
+}
+
+/// A file as an error names it: as it was typed, like every other message here, and where it is when that is another place, which it is
+/// when the context has a folder of its own (`Context::path`). What the system says of the file is about the second.
+fn named(typed: &str, resolved: &Path) -> String {
+    if resolved == Path::new(typed) {
+        typed.to_string()
+    } else {
+        format!("{typed} (at {})", resolved.display())
+    }
 }
 
 /// Read a JSON file as `FileStore.load` of the scripts did, for its error: the library says what is wrong in its own words, and the
@@ -104,17 +114,11 @@ impl<'a> Session<'a> {
         let state_dir = py::path_name(&cfg.state_dir);
         let state_path = py::path_join(&state_dir, &format!("concord-state-{me}.json"));
         let side_path = py::path_join(&state_dir, &format!("concord-script-{me}.json"));
-        std::fs::create_dir_all(ctx.path(&state_dir)).map_err(|e| io_fail(&format!("cannot make the folder {state_dir}"), &e))?;
-        let lock_path = format!("{state_path}.lock");
-        // read and write access: on Windows the lock of a file needs one of them, and an append-only handle has neither
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(ctx.path(&lock_path))
-            .map_err(|e| io_fail(&format!("cannot open {lock_path}"), &e))?;
-        lock.lock().map_err(|e| io_fail(&format!("cannot lock {lock_path}"), &e))?;
+        let dir_at = ctx.path(&state_dir);
+        std::fs::create_dir_all(&dir_at).map_err(|e| io_fail(&format!("cannot make the folder {}", named(&state_dir, &dir_at)), &e))?;
+        let lock_typed = format!("{state_path}.lock");
+        let lock_at = lock_path_of(&ctx.path(&state_path));
+        let lock = FileLock::exclusive(&lock_at).map_err(|e| io_fail(&format!("cannot lock {}", named(&lock_typed, &lock_at)), &e))?;
         check_json(&ctx.path(&state_path), &state_path)?;
         let agent = Agent::builder(&me).store(FileStore::new(ctx.path(&state_path))).build()?;
         check_json(&ctx.path(&side_path), &side_path)?;
