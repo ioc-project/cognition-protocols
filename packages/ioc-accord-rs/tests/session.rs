@@ -119,6 +119,18 @@ fn a_wrong_check_or_a_reply_of_the_wrong_shape_changes_nothing() {
 }
 
 #[test]
+fn a_reply_nested_beyond_any_limit_is_refused_like_any_reply_that_is_not_an_object() {
+    let (mut s, out) = start("ops", "");
+    let line = out["messages"]["ops"].as_str().unwrap().lines().next().unwrap().to_string();
+    // the object between the first `{` and the last `}` is what the reader tries when the whole text is not JSON
+    let reply = format!("{line}\n{{\"agent\": \"ops\", \"x\": {}}}", "[".repeat(200_000));
+    let before = s.clone();
+    let err = s.handle("ops", &reply, None, None).unwrap_err();
+    assert!(err.message().contains("is not a JSON object"), "{err}");
+    assert_eq!(s, before);
+}
+
+#[test]
 fn handle_needs_a_task() {
     let mut s = Session::new();
     let err = s.handle("a", "x", None, None).unwrap_err();

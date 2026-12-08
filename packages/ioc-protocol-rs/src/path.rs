@@ -36,7 +36,7 @@ pub fn keyed_path(path: &str, run_key: Option<&str>, dir: Option<&str>) -> Strin
 
 /// A POSIX path as `pathlib.PurePosixPath` reads it: its root (`""`, `"/"`, or `"//"` for exactly two leading slashes) and its parts,
 /// without empty ones and `.`.
-fn split_posix(path: &str) -> (&str, Vec<&str>) {
+pub fn split_posix(path: &str) -> (&str, Vec<&str>) {
     let root = if path.starts_with("//") && !path.starts_with("///") {
         "//"
     } else if path.starts_with('/') {
@@ -48,7 +48,7 @@ fn split_posix(path: &str) -> (&str, Vec<&str>) {
 }
 
 /// The path of a root and parts, as `pathlib` writes it: `.` when there is nothing.
-fn join_posix(root: &str, parts: &[&str]) -> String {
+pub fn join_posix(root: &str, parts: &[&str]) -> String {
     let joined = format!("{root}{}", parts.join("/"));
     if joined.is_empty() {
         ".".to_string()
