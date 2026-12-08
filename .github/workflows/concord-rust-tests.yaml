@@ -11,6 +11,7 @@ on:
       - "packages/*-rs/**"
       - "rustfmt.toml"
       - "protocols/concord/spec/fixtures/**"
+      - "protocols/accord/skills/**" # the tests of ioc-accord compare its guidance with these files
       - "justfile"
       - "Cargo.toml"
       - "Cargo.lock"
