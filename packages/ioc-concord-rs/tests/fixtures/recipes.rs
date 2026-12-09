@@ -638,10 +638,10 @@ pub fn generate() -> (BTreeMap<String, String>, Vec<String>) {
     // the A2A binding: a Part of each message of the wire fixtures (the document verbatim, as the binding says), and the AgentCard skill
     // (not the two inits that leave parameters out: they are the same kind as `init`)
     for (name, doc, _, _) in base.iter().filter(|(name, ..)| !name.starts_with("init-defaults") && !name.starts_with("init-with-")) {
-        let part = json!({"text": doc, "mediaType": ioc_concord::binding::MEDIA_TYPE});
+        let part = json!({"text": doc, "mediaType": ioc_concord::a2a_binding::MEDIA_TYPE});
         files.insert(format!("a2a/part-{name}.json"), json_text(&part));
     }
-    files.insert("a2a/skill.json".to_string(), json_text(&ioc_concord::binding::skill()));
+    files.insert("a2a/skill.json".to_string(), json_text(&ioc_concord::a2a_binding::skill()));
 
     // the messages that must be refused: each is refused or the generation says so
     let mut why = Vec::new();

@@ -2,18 +2,18 @@
 // Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 // SPDX-License-Identifier: Apache-2.0
 //
-//! The A2A binding: `binding` holds what `docs/protocols/accord/a2a-binding.md` fixes, and the fixtures of `tests/fixtures/a2a` are Parts
+//! The A2A binding: `a2a_binding` holds what `docs/protocols/accord/a2a-binding.md` fixes, and the fixtures of `tests/fixtures/a2a` are Parts
 //! and the AgentCard skill that a host compares its A2A types with.
 //!
 //! The Parts are what a session writes: `generate` drives one through every phase, and takes each request from the session and each
-//! reply from the answer a specialist gives it. `UPDATE_FIXTURES=1 cargo test --test binding` writes the files; a normal run compares them.
+//! reply from the answer a specialist gives it. `UPDATE_FIXTURES=1 cargo test --test a2a_binding` writes the files; a normal run compares them.
 //!
 //! The binding document is outside the crate. When it is missing, the tests that read it say so and pass, unless the variable `CI` is set.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ioc_accord::binding::{is_media_type, skill, MEDIA_TYPE, SKILL_ID};
+use ioc_accord::a2a_binding::{is_media_type, skill, MEDIA_TYPE, SKILL_ID};
 use ioc_accord::messages::{find_check, reply_check};
 use ioc_accord::session::{InitArgs, Session};
 use serde_json::{json, Value};

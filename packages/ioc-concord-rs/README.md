@@ -161,9 +161,9 @@ and 1.
 
 ## Using it over A2A
 
-The [A2A binding](../../docs/protocols/concord/a2a-binding.md) fixes two facts that the module `binding` holds: `binding::MEDIA_TYPE`
-(`application/vnd.ioc-project.concord+xml`, the `mediaType` of the Part that carries a message) and `binding::skill()` (the AgentCard
-skill of a participant, as JSON; `SKILL_ID`, `SKILL_NAME`, `SKILL_DESCRIPTION` and `SKILL_TAGS` are its fields). `binding::is_media_type`
+The [A2A binding](../../docs/protocols/concord/a2a-binding.md) fixes two facts that the module `a2a_binding` holds: `a2a_binding::MEDIA_TYPE`
+(`application/vnd.ioc-project.concord+xml`, the `mediaType` of the Part that carries a message) and `a2a_binding::skill()` (the AgentCard
+skill of a participant, as JSON; `SKILL_ID`, `SKILL_NAME`, `SKILL_DESCRIPTION` and `SKILL_TAGS` are its fields). `a2a_binding::is_media_type`
 tells whether the `mediaType` of a Part is the one, ignoring case and parameters. `Agent::is_active` tells whether a run is active, which
 is when the binding forbids a participant to move its task to a terminal state.
 
@@ -231,7 +231,7 @@ crate keeps the messages, the state and the wording of CONCORD.
 | `report` | where a run stands, and the report of the run |
 | `guidance` | what the model reads: the wording of the run and of each task, the messages of the others, the end, a refusal |
 | `relay` | the centre of a star: which messages it passes on to the spokes |
-| `binding` | what the A2A binding fixes: the media type and the AgentCard skill |
+| `a2a_binding` | what the A2A binding fixes: the media type and the AgentCard skill |
 | `agent` | the node |
 | `cli` | the commands `ioc-concord-initiator` and `ioc-concord-receiver` (feature `cli`), with the wording of what it prints |
 | `ffi` | the API for other languages (feature `uniffi`) |

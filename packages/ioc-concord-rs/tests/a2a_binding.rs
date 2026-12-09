@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 // SPDX-License-Identifier: Apache-2.0
 //
-//! The A2A binding: `binding` holds what `docs/protocols/concord/a2a-binding.md` fixes, and the fixtures of `spec/fixtures/a2a` are Parts
+//! The A2A binding: `a2a_binding` holds what `docs/protocols/concord/a2a-binding.md` fixes, and the fixtures of `spec/fixtures/a2a` are Parts
 //! and the AgentCard skill that a host compares its A2A types with.
 //!
 //! The document and the fixtures are outside the crate. When they are missing, the tests that read them say so and pass, unless the
@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ioc_concord::binding::{is_media_type, skill, MEDIA_TYPE, SKILL_ID};
+use ioc_concord::a2a_binding::{is_media_type, skill, MEDIA_TYPE, SKILL_ID};
 use ioc_concord::wire::{check_ok, locate, parse_message, peek};
 use serde_json::Value;
 
