@@ -74,26 +74,6 @@ answer when another starts it.
     plugin skills). If an agent plays only one role and you want to reduce context cost,
     install only the skill you need via the skills directory — see [Installing a skill](#installing-a-skill) below.
 
-=== "AI Catalog"
-
-    Skills are published to an [AI Catalog](https://ioc-project.github.io/cognition-protocols/ai-catalog.json) and can be installed with the [`ai-catalog` CLI](https://github.com/Agent-Card/ai-catalog-cli).
-
-    Register the catalog once:
-
-    ```bash
-    ai-catalog catalog add ioc-protocols https://ioc-project.github.io/cognition-protocols/ai-catalog.json
-    ```
-
-    Then pull and install a skill. Skills are distributed as zip archives, so unzip after pulling:
-
-    ```bash
-    ai-catalog pull urn:air:ioc-project.github.io:concord-initiator:skill -o /tmp/skill-download/
-    unzip /tmp/skill-download/concord-initiator.zip -d /tmp/skill-download/
-    mv /tmp/skill-download/concord-initiator ~/.claude/skills/
-    ```
-
-    Repeat for each skill you need (`concord-receiver`, `accord-initiator`, `accord-receiver`).
-
 === "GitHub releases"
 
     Download individual skill zips from the
