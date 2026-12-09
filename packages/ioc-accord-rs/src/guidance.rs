@@ -11,6 +11,8 @@
 //! * `RUN_DESCRIPTION`: what ACCORD is and how a run goes, for either role
 //! * `INITIATOR_GUIDANCE`: what the orchestrator must and must not do (`accord-initiator/SKILL.md`, in terms of the merge commands
 //!   rather than of the script)
+//! * `render_key_terms(task)`, `read_key_terms(answer)`: the initiator's first model step (the key terms, from the task, that `init`
+//!   takes) and the reading of its answer
 //! * `render_verify_inputs(frame)`, `read_verify_inputs(answer, frame)`: the initiator's model step before VERIFY (the two lists the
 //!   merge needs) and the reading of its answer
 //! * `render_assignment(agent, task, contract)`, `read_assignment(answer)`: the initiator's model step before EXECUTION (the assignment
@@ -97,7 +99,7 @@ specialists;
 - VERIFY produced the lock: render the execution message for each specialist assignment.
 
 ### How a run is driven
-Open the session with the specialists, the key terms and the task (`init`). Then give each reply to `handle`, which merges a phase \
+Choose the key terms from the task first: the words that the specialists could understand in different senses. Open the session with the specialists, the key terms and the task (`init`). Then give each reply to `handle`, which merges a phase \
 once every specialist has answered it. Every `handle` result starts with `status`:
 - `SEND`: send `messages[agent]` to each agent in `awaiting`
 - `NONE`: wait, still collecting replies from other agents in this phase
@@ -502,10 +504,76 @@ pub fn render_task(task: &Task) -> String {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// the initiator's model steps. The initiator is code, with a model at two points: the lists VERIFY needs (initiator skill, references/
-// details.md, "Phase 3 — VERIFY") and the assignment of each specialist ("Phase 5 — EXECUTION"). The script left both to the model of
-// the orchestrator, which had the skill; here the prompt and the reading of the answer are the library's.
+// the initiator's model steps. The initiator is code, with a model at three points: the key terms (initiator skill, "Phase INIT": "Choose
+// values from the task"), the lists VERIFY needs (references/details.md, "Phase 3 — VERIFY") and the assignment of each specialist
+// ("Phase 5 — EXECUTION"). The script left all three to the model of the orchestrator, which had the skill; here the prompt and the
+// reading of the answer are the library's.
 // ---------------------------------------------------------------------------------------------------------------------------
+
+/// What the initiator chooses, in the words of the initiator skill: `references/details.md` says of `key_terms` that they are "the
+/// vocabulary terms to ground in Phase 2" ("Phase INIT"), and to "choose values from the task". Why it matters is the skill's own reason for
+/// running ACCORD (`SKILL.md`, `references/details.md`): specialists may use the same term for different metrics.
+pub const KEY_TERMS_TASK: &str = "Choose the key terms from the task: the vocabulary terms to ground in Phase 2.
+Specialists may use the same term for different metrics, or only one may know which service a check applies to.";
+
+/// The shape of the answer to `render_key_terms`.
+pub const KEY_TERMS_SHAPE: &str = r#"{
+  "key_terms": ["<a word or short phrase of the task>"]
+}"#;
+
+/// The prompt for the model of the initiator before `Session::init`: the key terms of `task`, which `init` takes (comma-separated) and
+/// GROUND then asks every specialist to define. The terms come from the task alone, so this is the first model step of a run.
+///
+/// # Errors
+///
+/// An `AccordError` when the task is empty: there is nothing to choose the terms from.
+pub fn render_key_terms(task: &str) -> Result<String> {
+    if task.trim().is_empty() {
+        return Err(AccordError::new("key terms: the task is empty"));
+    }
+    Ok(format!(
+        "## ACCORD: choose the key terms\n{KEY_TERMS_TASK}\n\nGive at least one term, each on one line and with no \
+comma in it (the list goes to the session as comma-separated text). Use no data tools.\n\nReturn ONLY the following JSON. No preamble, no \
+tools.\n\n```json\n{KEY_TERMS_SHAPE}\n```\n\nTASK: {task}"
+    ))
+}
+
+/// The key terms in the answer of the initiator's model to `render_key_terms`: a JSON object (a fence, or prose around it, is tolerated as
+/// in a reply of a specialist) with `key_terms`, a list of strings. They come back trimmed, without blanks and without repeats (the first
+/// one stays), in the order written. Pass them to `InitArgs::key_terms` joined with commas.
+///
+/// # Errors
+///
+/// An `AccordError` that says what to fix: no JSON object, `key_terms` missing or not a list of strings, no term left, a term with a comma
+/// or a line break in it (it would split in two in `init`).
+pub fn read_key_terms(answer: &str) -> Result<Vec<String>> {
+    let objects = parse_responses(&[Value::String(answer.to_string())]);
+    let Some(object) = objects.first() else {
+        return Err(AccordError::new("key terms: the answer is not a JSON object with `key_terms`; nothing was recorded"));
+    };
+    let list = object.get("key_terms").and_then(Value::as_array).ok_or_else(|| {
+        AccordError::new("key terms: the answer needs a `key_terms` list of strings (see the shape in the request); nothing was recorded")
+    })?;
+    let mut terms: Vec<String> = Vec::new();
+    for item in list {
+        let term = item
+            .as_str()
+            .ok_or_else(|| AccordError::new("key terms: every item of `key_terms` must be a string; nothing was recorded"))?
+            .trim();
+        if term.contains(',') || term.contains('\n') || term.contains('\r') {
+            return Err(AccordError::new(format!(
+                "key terms: {term:?} has a comma or a line break in it: write one term per item, on one line; nothing was recorded"
+            )));
+        }
+        if !term.is_empty() && !terms.iter().any(|t| t == term) {
+            terms.push(term.to_string());
+        }
+    }
+    if terms.is_empty() {
+        return Err(AccordError::new("key terms: `key_terms` is empty: GROUND needs at least one term; nothing was recorded"));
+    }
+    Ok(terms)
+}
 
 /// "Phase 3 — VERIFY", its first paragraph, and the sentence that explains each list.
 pub const VERIFY_INPUTS_TASK: &str = "Derive `REQUIRED_KNOWLEDGE` and `OBJECTIVE_CLAUSES` from the Problem Frame.
@@ -1044,6 +1112,71 @@ mod tests {
     }
 
     #[test]
+    fn the_key_terms_prompt_carries_the_task_and_the_shape() {
+        let prompt = render_key_terms("cut the <p95> latency & the error rate").unwrap();
+        assert!(prompt.contains(KEY_TERMS_TASK) && prompt.contains(KEY_TERMS_SHAPE));
+        assert!(prompt.ends_with("TASK: cut the <p95> latency & the error rate"), "the task is as it was written");
+        assert!(!prompt.contains("--key-terms") && !prompt.contains("$ACCORD"));
+        for bad in ["", "  \n\t"] {
+            let err = render_key_terms(bad).unwrap_err();
+            assert_eq!(err.message(), "key terms: the task is empty");
+        }
+    }
+
+    #[test]
+    fn the_key_terms_are_read_from_an_answer_with_a_fence_or_prose_around_it() {
+        let answer = r#"{"key_terms": [" latency ", "error rate", "latency", "", "p95"]}"#;
+        let want = vec!["latency".to_string(), "error rate".to_string(), "p95".to_string()];
+        assert_eq!(read_key_terms(answer).unwrap(), want);
+        assert_eq!(read_key_terms(&format!("```json\n{answer}\n```")).unwrap(), want);
+        assert_eq!(read_key_terms(&format!("Sure: {answer} Done.")).unwrap(), want);
+    }
+
+    #[test]
+    fn a_key_terms_answer_that_would_record_nothing_is_refused_with_what_to_fix() {
+        let cases = [
+            ("no json at all", "is not a JSON object"),
+            ("[\"latency\"]", "is not a JSON object"),
+            (r#"{"terms": ["latency"]}"#, "needs a `key_terms` list"),
+            (r#"{"key_terms": "latency"}"#, "needs a `key_terms` list"),
+            (r#"{"key_terms": ["latency", 3]}"#, "every item of `key_terms` must be a string"),
+            (r#"{"key_terms": []}"#, "`key_terms` is empty"),
+            (r#"{"key_terms": [" ", ""]}"#, "`key_terms` is empty"),
+            (r#"{"key_terms": ["latency, error rate"]}"#, "has a comma or a line break"),
+            (r#"{"key_terms": ["latency\nerror rate"]}"#, "has a comma or a line break"),
+        ];
+        for (answer, what) in cases {
+            let err = read_key_terms(answer).unwrap_err();
+            assert!(err.message().starts_with("key terms: ") && err.message().contains(what), "{answer}: {err}");
+            assert!(err.message().ends_with("nothing was recorded"));
+            assert!(!err.is_refusal());
+        }
+    }
+
+    #[test]
+    fn the_key_terms_of_the_model_open_a_session_as_they_are() {
+        use crate::session::{InitArgs, Session};
+        let terms = read_key_terms(r#"{"key_terms": ["service", "outage time"]}"#).unwrap();
+        let mut session = Session::new();
+        let out = session
+            .init(&InitArgs {
+                specialists: "ops,dev".into(),
+                key_terms: terms.join(","),
+                task: "pick the notification design".into(),
+                state_id: Some("abcd1234".into()),
+                ..InitArgs::default()
+            })
+            .unwrap();
+        assert_eq!(out["key_terms"], json!(terms), "init keeps each term whole: a space is not a separator");
+    }
+
+    #[test]
+    fn the_initiator_guidance_says_the_key_terms_come_from_the_task() {
+        let guidance = squeeze(INITIATOR_GUIDANCE);
+        assert!(guidance.contains("Choose the key terms from the task first"), "{guidance}");
+    }
+
+    #[test]
     fn the_verify_inputs_prompt_carries_the_task_the_shape_and_the_frame() {
         let prompt = render_verify_inputs(&frame()).unwrap();
         assert!(prompt.contains(VERIFY_INPUTS_TASK) && prompt.contains(VERIFY_INPUTS_BOTH) && prompt.contains(VERIFY_INPUTS_SHAPE));
@@ -1094,6 +1227,28 @@ mod tests {
             assert!(!err.is_refusal());
         }
         assert!(read_verify_inputs("{}", &json!([])).unwrap_err().message().contains("has no atoms"));
+    }
+
+    #[test]
+    fn the_key_terms_prompt_matches_the_initiator_skill() {
+        let Ok(details) = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../protocols/accord/skills/accord-initiator/references/details.md"
+        )) else {
+            eprintln!("accord-initiator/references/details.md is not next to the crate: skipped");
+            return;
+        };
+        let details = squeeze(&details);
+        // the two sentences of the skill that the constant is made of, and the reason it gives
+        assert!(details.contains("the vocabulary terms to ground in Phase 2"));
+        assert!(details.contains("Choose values from the task"));
+        assert!(details
+            .contains("specialists may use the same term for different metrics, or only one may know which service a check applies to"));
+        let task = squeeze(KEY_TERMS_TASK);
+        assert!(task.contains("the vocabulary terms to ground in Phase 2"));
+        assert!(
+            task.contains("Specialists may use the same term for different metrics, or only one may know which service a check applies to")
+        );
     }
 
     #[test]
