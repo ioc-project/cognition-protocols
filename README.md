@@ -1,52 +1,56 @@
-# cognition-protocols
+# Cognition Protocols
 
-An umbrella repo for all IoC cognition protocols.
+Cognition Protocols occupy the agent cognitive layer, **L9**, above the L8 agent transports.
 
-## AI Catalog
+L8 standardises message envelopes, performatives and interaction patterns, but does not define
+a verifiable shared meaning for the content those messages carry, nor primitives for coordination
+and consensus across a population of agents.
 
-This repo publishes an [`ai-catalog.json`](https://ioc-project.github.io/cognition-protocols/ai-catalog.json) at the docs site root (`application/ai-catalog+json`). It lists released skills so they are discoverable via the [`ai-catalog` CLI](https://github.com/Agent-Card/ai-catalog-cli).
+Cognition Protocols are open, measurable specifications that fill that gap — each one satisfies
+three requirements by construction: the exchange **converges** provably, emits a **certified
+record** of what was achieved, and runs within a **cost bound** declared at the start.
 
-### Register the catalog
+The current protocols are:
+
+- **ACCORD** — addresses *absence of shared intent*: misaligned terms, incompatible task models,
+  and outputs produced without an agreed verification step. Establishes who is participating,
+  what the problem is, what the terms mean, and how correctness is checked — before work begins.
+- **CONCORD** — addresses *unreconciled disagreement*: divergent-but-correct specialist outputs
+  that converge on an action without consensus. Reconciles differing positions into a certified
+  decision.
+
+## Quick Start
+
+### Claude Code
+
+Register this repository as a plugin marketplace and install the protocols:
 
 ```bash
-ai-catalog catalog add ioc-protocols https://ioc-project.github.io/cognition-protocols/ai-catalog.json
+claude plugin marketplace add ioc-project/cognition-protocols
+claude plugin install concord@cognition-protocols
+claude plugin install accord@cognition-protocols
 ```
 
-### Search for skills
+Each protocol plugin contains two skills — an initiator and a receiver. The right skill
+activates automatically based on which messages the agent receives.
 
-```bash
-ai-catalog search concord
-ai-catalog search accord
-```
+### Other harnesses
 
-### Install a skill
+Download skill zips from the
+[GitHub releases page](https://github.com/ioc-project/cognition-protocols/releases),
+unzip, and copy each skill folder into the harness's skills directory:
 
-Skills are distributed as zip archives containing a `SKILL.md` and supporting scripts. Pull and unzip into a temporary directory, then move the skill folder into `~/.claude/skills/`:
+| Harness | User-wide | Project only |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | `.claude/skills/` |
+| Codex CLI | `~/.codex/skills/` | `.agents/skills/` |
+| Other agentskills-compatible | see harness docs | same |
 
-```bash
-ai-catalog pull <identifier> -o /tmp/skill-download/
-unzip /tmp/skill-download/<skill-name>.zip -d /tmp/skill-download/
-mv /tmp/skill-download/<skill-name> ~/.claude/skills/
-```
+## Documentation
 
-### Adding a new release as a catalog entry
-
-When a skill is released (via release-please), add an entry to `docs/ai-catalog.json` under `entries`. Each entry references the zip asset uploaded to the GitHub release:
-
-```json
-{
-  "identifier": "urn:air:ioc-project.github.io:<skill-name>:skill",
-  "displayName": "<Human-readable name>",
-  "description": "<One-line description>",
-  "type": "application/agent-skills+zip",
-  "url": "https://github.com/ioc-project/cognition-protocols/releases/download/<skill-name>-v<version>/<skill-name>.zip",
-  "tags": ["multi-agent", "protocol"]
-}
-```
-
-Replace `<skill-name>` with the package name from `.github/release-config.json` (e.g. `concord-initiator`) and `<version>` with the released version (e.g. `0.1.0`). The tag format matches what the `publish-release-assets` job in `.github/workflows/release.yaml` creates: `<name>-v<version>`.
-
-The updated catalog is published automatically when the docs workflow runs on the next push to `main`.
+Full documentation — protocol specifications, getting started guides, tutorials, evaluation
+results, and demos — is at
+[ioc-project.github.io/cognition-protocols](https://ioc-project.github.io/cognition-protocols/).
 
 ## License
 
