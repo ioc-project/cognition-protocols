@@ -49,9 +49,9 @@ serialise the commands of one session.
 
 ## Using it over A2A
 
-The [A2A binding](../../docs/protocols/accord/a2a-binding.md) fixes two facts that the module `binding` holds: `binding::MEDIA_TYPE`
-(`application/vnd.ioc-project.accord`, the `mediaType` of the Part that carries a request or a reply) and `binding::skill()` (the AgentCard
-skill of a specialist, as JSON; `SKILL_ID`, `SKILL_NAME`, `SKILL_DESCRIPTION` and `SKILL_TAGS` are its fields). `binding::is_media_type`
+The [A2A binding](../../docs/protocols/accord/a2a-binding.md) fixes two facts that the module `a2a_binding` holds: `a2a_binding::MEDIA_TYPE`
+(`application/vnd.ioc-project.accord`, the `mediaType` of the Part that carries a request or a reply) and `a2a_binding::skill()` (the AgentCard
+skill of a specialist, as JSON; `SKILL_ID`, `SKILL_NAME`, `SKILL_DESCRIPTION` and `SKILL_TAGS` are its fields). `a2a_binding::is_media_type`
 tells whether the `mediaType` of a Part is the one, ignoring case and parameters.
 
 The library never touches the transport. The host builds and reads the A2A messages: it sends each request that `Session` writes as one
@@ -129,7 +129,7 @@ script.
 | `state` | the blank state, loading with defaults, the state file and its `StateCodec`, `resolve_state_path` |
 | `messages` | the request of each phase, the delivery check (`Delivery`, an `Encode`), the execution request |
 | `guidance` | what a model is told, with no skill installed: `render_task` (the handler of a request, its rules, and the request unchanged), `Task`, `RUN_DESCRIPTION`, `INITIATOR_GUIDANCE`; and for the initiator's model, the key terms of the task (`render_key_terms`, `read_key_terms`), the lists VERIFY needs (`render_verify_inputs`, `read_verify_inputs`) and the assignment of a specialist (`render_assignment`, `read_assignment`) |
-| `binding` | what the A2A binding fixes: the media type and the AgentCard skill |
+| `a2a_binding` | what the A2A binding fixes: the media type and the AgentCard skill |
 | `session` | `Session` and the commands |
 | `cli` | the `ioc-accord` command (feature `cli`) |
 

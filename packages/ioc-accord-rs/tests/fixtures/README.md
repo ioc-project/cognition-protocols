@@ -29,9 +29,9 @@ JSON reader, and keeps a modest subset. `tests/cli.rs` replays them.
 `a2a/` holds what the [A2A binding](../../../../docs/protocols/accord/a2a-binding.md) puts on the wire, in the JSON form of an A2A Part
 (`{"text", "mediaType"}`): for each phase (CONVENE, FRAME, GROUND, CLARIFY, VERIFY) the request and the reply, then the execution request
 and its reply, and `skill.json`, the AgentCard skill. The requests are what a `Session` writes (the delivery header, a blank line, the
-body), each reply echoes the header of its request and is accepted by `Session::handle`, and the skill is `ioc_accord::binding::skill()`.
-A host that carries ACCORD over A2A compares its Part and skill types with these files. `tests/binding.rs` builds them, compares them with
-the files and checks them; `UPDATE_FIXTURES=1 cargo test --test binding` writes them.
+body), each reply echoes the header of its request and is accepted by `Session::handle`, and the skill is `ioc_accord::a2a_binding::skill()`.
+A host that carries ACCORD over A2A compares its Part and skill types with these files. `tests/a2a_binding.rs` builds them, compares them with
+the files and checks them; `UPDATE_FIXTURES=1 cargo test --test a2a_binding` writes them.
 
 One exception: the execution reply is written by hand in the test (`LOCK_STATUS: RECEIVED`, then a sentence), since the reply to an
 `EXECUTION_REQUEST` is free text that no `Session` produces or reads.
