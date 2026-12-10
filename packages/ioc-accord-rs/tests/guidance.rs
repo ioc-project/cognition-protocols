@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 // SPDX-License-Identifier: Apache-2.0
 //
-//! The initiator's model steps, driven through a whole session: the lists VERIFY needs, derived from the frame the session holds, and
-//! the assignment of a specialist, written under the contract it locked.
+//! The initiator's model step, driven through a whole session: the lists VERIFY works from, which the session takes from the problem
+//! frame it holds, and the assignment of a specialist, written under the contract it locked.
 
-use ioc_accord::guidance::{read_assignment, read_verify_inputs, render_assignment, render_verify_inputs};
+use ioc_accord::guidance::{read_assignment, render_assignment};
 use ioc_accord::session::{InitArgs, Session};
 use serde_json::{json, Value};
 
@@ -16,7 +16,7 @@ fn answer(message: &Value, body: Value) -> String {
 }
 
 #[test]
-fn the_lists_and_the_assignment_of_the_initiator_drive_a_session_to_its_execution_message() {
+fn the_lists_from_the_frame_and_the_assignment_of_the_initiator_drive_a_session_to_its_execution_message() {
     let mut s = Session::new();
     let out = s
         .init(&InitArgs {
@@ -32,33 +32,23 @@ fn the_lists_and_the_assignment_of_the_initiator_drive_a_session_to_its_executio
     messages =
         s.handle("dev", &answer(&messages["dev"], json!({"agent": "dev", "roles": ["dev"]})), None, None).unwrap()["messages"].clone();
     for _ in 0..2 {
-        let a = json!({"agent": "ops", "atoms": [{"text": "p95 latency too high", "type": "objective"}]});
+        let a = json!({"agent": "ops", "atoms": [
+            {"text": "p95 latency too high", "type": "objective"},
+            {"text": "the p95 of the checkout service", "type": "required-knowledge"}
+        ]});
         let b = json!({"agent": "dev", "atoms": [{"text": "P95 latency too high!"}, {"text": "deploys are slow"}]});
         s.handle("ops", &answer(&messages["ops"], a), None, None).unwrap();
         messages = s.handle("dev", &answer(&messages["dev"], b), None, None).unwrap()["messages"].clone();
     }
     assert_eq!(s.phase_key().unwrap(), "ground");
 
-    // the model step before VERIFY: the prompt carries the frame, and what the model answers is read against it
-    let frame = s.state()["frame"].clone();
-    let prompt = render_verify_inputs(&frame).unwrap();
-    assert!(prompt.contains("p95 latency too high") && prompt.contains("deploys are slow"));
-    let model = "Here you go:\n```json\n{\"required_knowledge\": [\"the p95 of the checkout service\"], \
-                 \"objective_clauses\": [\"p95 latency too high\", \"deploys are slow\"]}\n```";
-    let inputs = read_verify_inputs(model, &frame).unwrap();
-
-    // both go to `handle` as they are, before the VERIFY messages are built
-    s.handle(
-        "ops",
-        &answer(&messages["ops"], json!({"agent": "ops", "units": {"latency": "milliseconds"}})),
-        Some(inputs.required_knowledge_json()),
-        Some(inputs.objective_clauses_json()),
-    )
-    .unwrap();
+    // no model step before VERIFY: the lists are the `objective` and `required-knowledge` atoms of the frame, and `handle` is given none
+    s.handle("ops", &answer(&messages["ops"], json!({"agent": "ops", "units": {"latency": "milliseconds"}})), None, None).unwrap();
     let out = s.handle("dev", &answer(&messages["dev"], json!({"agent": "dev", "units": {"latency": "ms"}})), None, None).unwrap();
     assert_eq!(out["phase"], "verify");
     let message = out["messages"]["ops"].as_str().unwrap();
-    assert!(message.contains("\"the p95 of the checkout service\"") && message.contains("\"deploys are slow\""));
+    assert!(message.contains("REQUIRED_KNOWLEDGE: [\n  \"the p95 of the checkout service\"\n]"), "{message}");
+    assert!(message.contains("OBJECTIVE_CLAUSES: [\n  \"p95 latency too high\"\n]"), "{message}");
     messages = out["messages"].clone();
 
     let a = json!({"agent": "ops", "holds": ["the p95 of the checkout service"],

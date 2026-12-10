@@ -171,7 +171,8 @@ impl Session {
     }
 
     /// `handle`: record one reply of an agent, and advance the phase when every specialist has replied. `required_knowledge` and
-    /// `objective_clauses`, when given (and not JSON `null`), are stored first, for VERIFY.
+    /// `objective_clauses`, when given (and not JSON `null`), are stored first, for VERIFY; the lists that are not given are taken from
+    /// the problem frame when the VERIFY requests are built (see `fill_verify_inputs`).
     ///
     /// A task status that carries no ACCORD Part (over A2A, the specialist answered in prose) is passed as `handle(agent, "")`. An empty
     /// reply has no delivery header, so it is a reply that does not echo it: refused the first time, and the second time recorded, as the
@@ -573,15 +574,22 @@ pub fn run_phase_advance(st: &mut Value, phase_key: &str) -> Result<Map<String, 
         let glossary = build_glossary(&tuples);
         merge_glossary(st, &glossary.entries)?;
         let ambiguous = Value::Array(glossary.ambiguous);
-        if phase_key == "ground" {
+        let mut out = if phase_key == "ground" {
             if py::truthy(&ambiguous) {
                 set(st, "clarify_terms", ambiguous.clone());
             }
-            return Ok(object(json!({"glossary": st["glossary"], "ambiguous": ambiguous})));
+            object(json!({"glossary": st["glossary"], "ambiguous": ambiguous}))
+        } else {
+            // empty once the definitions are resolved
+            set(st, "clarify_terms", ambiguous.clone());
+            object(json!({"glossary": st["glossary"], "remaining_ambiguous": ambiguous}))
+        };
+        if infer_phase_key(st)? == "verify" {
+            if let Some(skipped) = enter_verify(st)? {
+                merge(&mut out, skipped);
+            }
         }
-        // empty once the definitions are resolved
-        set(st, "clarify_terms", ambiguous.clone());
-        return Ok(object(json!({"glossary": st["glossary"], "remaining_ambiguous": ambiguous})));
+        return Ok(out);
     }
 
     if phase_key == "verify" {
@@ -602,6 +610,77 @@ pub fn run_phase_advance(st: &mut Value, phase_key: &str) -> Result<Map<String, 
     }
 
     Ok(Map::new())
+}
+
+/// The `text` of the frame atoms of one `type`, in the order of the frame. The frame is what the FRAME merge made of the atoms of the
+/// specialists: its texts are already trimmed, not empty and without repeats.
+fn frame_texts(st: &Value, kind: &str) -> Result<Vec<Value>> {
+    let frame = py::iter(py::item(st, "frame")?)?;
+    Ok(frame
+        .into_iter()
+        .filter(|atom| atom.get("type").and_then(Value::as_str) == Some(kind))
+        .filter_map(|atom| atom.get("text").filter(|t| t.is_string()).cloned())
+        .collect())
+}
+
+/// A list VERIFY works from: the one given, or when there is none the texts of the frame atoms of type `kind`.
+fn verify_list(st: &Value, given: Option<&Value>, kind: &str) -> Result<Value> {
+    match given.filter(|l| py::truthy(l)) {
+        Some(list) => Ok(list.clone()),
+        None => Ok(Value::Array(frame_texts(st, kind)?)),
+    }
+}
+
+/// What VERIFY works from, and where it comes from: `required_knowledge` is the `text` of the frame atoms of type `required-knowledge`,
+/// and `objective_clauses` the `text` of the atoms of type `objective`. A list the caller gave (`handle`, `verify`) is kept as it is; a
+/// list that is empty is filled from the frame. The checks name their clauses by the text of an atom of the frame, which is what these
+/// are.
+fn fill_verify_inputs(st: &mut Value) -> Result<()> {
+    for (key, kind) in [("required_knowledge", "required-knowledge"), ("objective_clauses", "objective")] {
+        if !get(st, key).is_some_and(py::truthy) {
+            let texts = frame_texts(st, kind)?;
+            set(st, key, Value::Array(texts));
+        }
+    }
+    Ok(())
+}
+
+/// The step into VERIFY of a self-driving session: the lists are filled from the frame, and when both are empty VERIFY is skipped
+/// (`skip_verify`), whose result comes back; `None` when VERIFY goes on. (Phase by phase, the host runs `verify` itself, and it takes
+/// the lists as `fill_verify_inputs` does.)
+fn enter_verify(st: &mut Value) -> Result<Option<Map<String, Value>>> {
+    fill_verify_inputs(st)?;
+    let nothing_to_claim = !py::truthy(py::item(st, "required_knowledge")?) && !py::truthy(py::item(st, "objective_clauses")?);
+    if nothing_to_claim {
+        return skip_verify(st).map(Some);
+    }
+    Ok(None)
+}
+
+/// VERIFY with nothing to claim and nothing to check: the specialists would have no knowledge to hold and no clause to cover, so they
+/// are not asked. The contract is locked from the roster, the frame and the glossary, and says so in its flagged items instead of the two
+/// `coverage_untested` warnings (which are for a list that exists and was not given). The result has the shape of the one of `verify`.
+fn skip_verify(st: &mut Value) -> Result<Map<String, Value>> {
+    set(
+        st,
+        "coverage_warnings",
+        json!([
+            "verify_skipped: the problem frame has no `required-knowledge` or `objective` atom, so there was nothing to claim or to check"
+        ]),
+    );
+    set(st, "owned", json!({}));
+    set(st, "uncovered", json!([]));
+    set(st, "checks", json!([]));
+    let contract = store_contract(st)?;
+    Ok(object(json!({
+        "verify_skipped": true,
+        "knowledge_map": [],
+        "checks": [],
+        "gaps": [],
+        "unverifiable_clauses": [],
+        "locked_intent_contract": contract,
+        "next": next_step(st)?,
+    })))
 }
 
 /// What VERIFY could not test, for the contract: without the required knowledge no gap can appear (the universe is what the specialists
@@ -813,9 +892,9 @@ pub fn cmd_verify(
     required_knowledge: Option<&Value>,
     objective_clauses: Option<&Value>,
 ) -> Result<Value> {
-    let empty = Value::Array(Vec::new());
-    let required = required_knowledge.unwrap_or(&empty);
-    let clauses = objective_clauses.unwrap_or(&empty);
+    // what is given is used as it is; a list that is not is the frame's (`fill_verify_inputs` does the same to the state of `handle`)
+    let required = &verify_list(st, required_knowledge, "required-knowledge")?;
+    let clauses = &verify_list(st, objective_clauses, "objective")?;
     let replies = ingest_verify(&py::iter(responses)?)?;
     set(st, "coverage_warnings", Value::Array(coverage_warnings(required, clauses)));
     let universe = universe_of(required, &replies.all_holds)?;

@@ -29,11 +29,16 @@ let out = session.init(&InitArgs {
 })?;
 send_all(&out["messages"]);                     // {agent: message}
 
-// a reply, exactly as the specialist returned it (with its <accord-delivery> line); VERIFY also takes the
-// required knowledge and the objective clauses, as JSON
+// a reply, exactly as the specialist returned it (with its <accord-delivery> line)
 let step = session.handle("ops", &reply, None, None)?;
 save(&session.dump());                          // after every command that succeeded
 ```
+
+VERIFY works from two lists that need no model: the required knowledge (the frame atoms of type `required-knowledge`) and the objective
+clauses (the atoms of type `objective`). When the VERIFY requests are built, the session takes both from the problem frame. A list given
+to `handle` or `verify` is used as it is. A frame with neither list has nothing to claim or to check, so VERIFY is skipped: the run goes
+from GROUND (or CLARIFY) to the lock, and the flagged items of the contract say `verify_skipped`. A run needs no model at all: with
+the key terms given at `init`, it ends at the locked contract, and `execution_message` is only for a host that sends an EXECUTION request.
 
 Phase by phase, as the script's other commands: `roster`, `frame` (once per round), `glossary` (again after CLARIFY), `verify`, `lock`,
 `execution_message` and `status`, each given the replies of its phase as a JSON array of strings or objects.
@@ -128,7 +133,7 @@ script.
 | `algorithms` | the merges: roster, frame clusters and coverage (Good-Turing, Chao1), glossary, set covers, the contract |
 | `state` | the blank state, loading with defaults, the state file and its `StateCodec`, `resolve_state_path` |
 | `messages` | the request of each phase, the delivery check (`Delivery`, an `Encode`), the execution request |
-| `guidance` | what a model is told, with no skill installed: `render_task` (the handler of a request, its rules, and the request unchanged), `Task`, `RUN_DESCRIPTION`, `INITIATOR_GUIDANCE`; and for the initiator's model, the lists VERIFY needs (`render_verify_inputs`, `read_verify_inputs`) and the assignment of a specialist (`render_assignment`, `read_assignment`) |
+| `guidance` | what a model is told, with no skill installed: `render_task` (the handler of a request, its rules, and the request unchanged), `Task`, `RUN_DESCRIPTION`, `INITIATOR_GUIDANCE`; and for the initiator's model, the assignment of a specialist (`render_assignment`, `read_assignment`) |
 | `a2a_binding` | what the A2A binding fixes: the media type and the AgentCard skill |
 | `session` | `Session` and the commands |
 | `cli` | the `ioc-accord` command (feature `cli`) |

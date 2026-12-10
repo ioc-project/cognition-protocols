@@ -11,8 +11,6 @@
 //! * `RUN_DESCRIPTION`: what ACCORD is and how a run goes, for either role
 //! * `INITIATOR_GUIDANCE`: what the orchestrator must and must not do (`accord-initiator/SKILL.md`, in terms of the merge commands
 //!   rather than of the script)
-//! * `render_verify_inputs(frame)`, `read_verify_inputs(answer, frame)`: the initiator's model step before VERIFY (the two lists the
-//!   merge needs) and the reading of its answer
 //! * `render_assignment(agent, task, contract)`, `read_assignment(answer)`: the initiator's model step before EXECUTION (the assignment
 //!   of a specialist) and the reading of its answer
 //! * `Task::parse(message)`: the task a request is, from its text
@@ -35,7 +33,6 @@
 use serde_json::{json, Value};
 
 use crate::errors::{AccordError, Result};
-use crate::ingest::parse_responses;
 use crate::pyjson::dumps_pretty;
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -58,12 +55,15 @@ A run has these phases, in this order:
 1. FRAME: what is the task, fully stated? The result is the problem frame.
 2. GROUND: do we call the same things the same way? The result is the glossary. If two definitions of a term are close but not the \
 same, CLARIFY (2b) asks the agents involved for a fuller definition.
-3. VERIFY: who knows what, and how is \"done\" checked? The result is the verifiable objective.
+3. VERIFY: who knows what, and how is \"done\" checked? The result is the verifiable objective. The two lists it works from, what the \
+task requires to be known and what has to be verified as done, are the `required-knowledge` and `objective` atoms of the problem frame. \
+A frame with neither has nothing to claim or to check, and VERIFY is skipped.
 4. LOCK: the intent contract (roster, problem frame, glossary, verifiable objective, flagged items). The VERIFY result already carries \
 it, so this phase is only a fallback, for a result that does not.
 5. EXECUTION: the initiator sends each specialist its assignment under the locked contract. The contract is fixed once locked.
 
-Phases 0 to 3 are never skipped, and no data tool is used in them: tools belong to EXECUTION.
+Phases 0 to 2 are never skipped, nor is phase 3 unless the frame has nothing to verify, and no data tool is used in them: tools belong \
+to EXECUTION.
 ";
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -118,11 +118,11 @@ rule 9).
 frame; its atoms replace the first round's. Atoms that only one specialist reported stay in the frame, marked.
 - GROUND sends the key terms. Use only the ambiguous pairs the merge returns; do not add pairs of your own. CLARIFY goes only to the \
 agents involved.
-- VERIFY needs REQUIRED_KNOWLEDGE (what the task requires to be known) and OBJECTIVE_CLAUSES (the frame atoms that need to be verified \
-as done), both derived from the problem frame. Give them to the first `handle` call that has them, and at the latest before the verify \
-phase: with the reply that completes GROUND, since the VERIFY requests are built then and carry them. Without them the VERIFY requests \
-carry empty lists, and gaps and unverifiable clauses disappear silently. Always pass both to the merge: without the first the gaps cannot be detected, and \
-without the second there is nothing to check coverage against. The result carries the knowledge map, the checks and who is assigned \
+- VERIFY works from REQUIRED_KNOWLEDGE (what the task requires to be known: the frame atoms of type `required-knowledge`) and \
+OBJECTIVE_CLAUSES (what needs to be verified as done: the frame atoms of type `objective`). You do not write them: the library takes both \
+from the problem frame when the VERIFY requests are built, and a list you give to `handle` or `verify` is used as it is. A frame with \
+neither has nothing to claim or to check: VERIFY is skipped, the run goes from GROUND (or CLARIFY) straight to the lock, and the flagged \
+items of the contract say `verify_skipped`. The result carries the knowledge map, the checks and who is assigned \
 to each, the gaps, the unverifiable clauses, and the complete LOCKED_INTENT_CONTRACT. Say `LOCKED_INTENT_CONTRACT: COMPLETE`, or \
 `LOCKED_INTENT_CONTRACT: FLAGGED — <the flagged items>`; both continue identically, and `FLAGGED` records defects without pausing the \
 protocol.
@@ -133,8 +133,8 @@ and send it unchanged: it carries the canonical contract and the assignment. A r
 did not receive the contract: render the message again and send it again before calling the action tool.
 
 ### Rules
-1. **Phases 0–3 are never skipped**, even when the task seems unambiguous. Phase 4 (LOCK) is skipped whenever the verify result \
-already carries the contract.
+1. **Phases 0–2 are never skipped**, even when the task seems unambiguous; phase 3 (VERIFY) is skipped only when the problem frame has \
+nothing to verify. Phase 4 (LOCK) is skipped whenever the verify result already carries the contract.
 2. **No negotiation at any phase.** Agents contribute; the orchestrator merges. Agents never see each other's Phase 0–3 responses \
 before they submit their own.
 3. **Value conflicts are retained, not resolved.** Flag them; do not pick a side.
@@ -232,7 +232,7 @@ preamble, no tools, nothing after.
   "atoms": [
     {
       "text": "<statement relevant to this incident from your domain>",
-      "type": "objective|constraint|assumption|sub_goal|deliverable"
+      "type": "objective|constraint|assumption|sub_goal|deliverable|required-knowledge"
     }
   ]
 }
@@ -240,7 +240,9 @@ preamble, no tools, nothing after.
 
 Atom types: `objective` — what the task requires; `constraint` — what limits
 the approach; `assumption` — what your domain assumes; `sub_goal` — an
-intermediate step; `deliverable` — a specific output your domain will produce."#;
+intermediate step; `required-knowledge` — a piece of data or information this
+task depends on (claim it in VERIFY if your domain can supply it);
+`deliverable` — a specific output your domain will produce."#;
 
 /// "Handler: GROUND_REQUEST".
 pub const GROUND_HANDLER: &str = r#"You will receive `KEY_TERMS`. Provide your actual working definitions — not
@@ -502,143 +504,10 @@ pub fn render_task(task: &Task) -> String {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// the initiator's model steps. The initiator is code, with a model at two points: the lists VERIFY needs (initiator skill, references/
-// details.md, "Phase 3 — VERIFY") and the assignment of each specialist ("Phase 5 — EXECUTION"). The script left both to the model of
-// the orchestrator, which had the skill; here the prompt and the reading of the answer are the library's.
+// the initiator's model step. The initiator is code, with a model at one point: the assignment of each specialist ("Phase 5 —
+// EXECUTION"). The script left it to the model of the orchestrator, which had the skill; here the prompt and the reading of the
+// answer are the library's. (The lists VERIFY needs are not a model step: the session takes them from the problem frame.)
 // ---------------------------------------------------------------------------------------------------------------------------
-
-/// "Phase 3 — VERIFY", its first paragraph, and the sentence that explains each list.
-pub const VERIFY_INPUTS_TASK: &str = "Derive `REQUIRED_KNOWLEDGE` and `OBJECTIVE_CLAUSES` from the Problem Frame.
-Required knowledge items are information the task needs; objective clauses are
-Frame atoms that need to be verified as done.";
-
-/// "Phase 3 — VERIFY": why both lists are always given. The skill names the script's arguments, `--required-knowledge` and
-/// `--objective-clauses`: here they are the lists themselves.
-pub const VERIFY_INPUTS_BOTH: &str = "**Always give both `required_knowledge` and `objective_clauses`.** Without
-`required_knowledge` the knowledge universe collapses to whatever specialists
-happened to report — gaps stop being detectable. Without `objective_clauses`
-there is nothing to check coverage against — unverifiable clauses disappear.";
-
-/// The shape of the answer to `render_verify_inputs`.
-pub const VERIFY_INPUTS_SHAPE: &str = r#"{
-  "required_knowledge": ["<an item of information the task needs>"],
-  "objective_clauses": ["<the text of a Frame atom, copied exactly>"]
-}"#;
-
-/// The prompt for the model of the initiator before VERIFY: the two lists the merge needs, from the problem frame (`frame` is the
-/// frame of the state, or the `atoms` of the `frame` result: the atoms as `{"id", "text", "type", "support", ...}`).
-///
-/// The lists go to the first `handle` call that has them, and at the latest before the verify phase (with the reply that completes
-/// GROUND, when the VERIFY requests are built): a VERIFY request built without them carries empty lists, and gaps and unverifiable
-/// clauses are not detected. The frame is complete once FRAME has run its two rounds.
-///
-/// The specialists answer VERIFY with `holds`, which copies items of `required_knowledge`, and `checks`, whose `covers` names clauses of
-/// `objective_clauses`: the merge matches them by their text, and the contract ties each check to its clause, so a clause is the text
-/// of a frame atom, as it is.
-///
-/// # Errors
-///
-/// An `AccordError` when the frame is not a list of atoms with a `text`, or has none: there is nothing to derive the lists from.
-pub fn render_verify_inputs(frame: &Value) -> Result<String> {
-    atom_texts(frame)?;
-    Ok(format!(
-        "## ACCORD: derive what VERIFY needs\n{VERIFY_INPUTS_TASK}\n\n{VERIFY_INPUTS_BOTH}\n\nWrite each `objective_clauses` item as the \
-text of a Frame atom, copied exactly: the specialists name the clauses they check by that text, and the contract ties each check to its \
-clause, so a clause that is not a Frame atom points at nothing in the frame. Take the atoms that can be verified as done, not necessarily all of them. Write each `required_knowledge` item as one \
-short statement of a thing that must be known to do the task, and use no data tools.\n\nReturn ONLY the following JSON. No preamble, no \
-tools.\n\n```json\n{VERIFY_INPUTS_SHAPE}\n```\n\nPROBLEM_FRAME: {}",
-        dumps_pretty(frame)
-    ))
-}
-
-/// The texts of the atoms of a frame, in order.
-fn atom_texts(frame: &Value) -> Result<Vec<&str>> {
-    let atoms =
-        frame.as_array().filter(|a| !a.is_empty()).ok_or_else(|| AccordError::new("verify inputs: the problem frame has no atoms"))?;
-    atoms
-        .iter()
-        .map(|a| {
-            a.get("text")
-                .and_then(Value::as_str)
-                .ok_or_else(|| AccordError::new("verify inputs: an atom of the problem frame has no `text`"))
-        })
-        .collect()
-}
-
-/// The two lists VERIFY needs, as the initiator's model wrote them and the library checked them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerifyInputs {
-    /// What the task needs to be known, once each.
-    pub required_knowledge: Vec<String>,
-    /// Frame atoms to be verified as done: the texts of atoms of the frame, once each.
-    pub objective_clauses: Vec<String>,
-}
-
-impl VerifyInputs {
-    /// `required_knowledge`, as the JSON array `Session::handle` and `Session::verify` take.
-    pub fn required_knowledge_json(&self) -> Value {
-        json!(self.required_knowledge)
-    }
-
-    /// `objective_clauses`, as the JSON array `Session::handle` and `Session::verify` take.
-    pub fn objective_clauses_json(&self) -> Value {
-        json!(self.objective_clauses)
-    }
-}
-
-/// The strings of a list of the answer, trimmed, without blanks and without repeats (the first one stays).
-fn strings_of(answer: &serde_json::Map<String, Value>, key: &str) -> Result<Vec<String>> {
-    let list = answer.get(key).and_then(Value::as_array).ok_or_else(|| {
-        AccordError::new(format!(
-            "verify inputs: the answer needs a `{key}` list of strings (see the shape in the request); nothing was recorded"
-        ))
-    })?;
-    let mut out: Vec<String> = Vec::new();
-    for item in list {
-        let text = item
-            .as_str()
-            .ok_or_else(|| AccordError::new(format!("verify inputs: every item of `{key}` must be a string; nothing was recorded")))?
-            .trim();
-        if !text.is_empty() && !out.iter().any(|t| t == text) {
-            out.push(text.to_string());
-        }
-    }
-    if out.is_empty() {
-        return Err(AccordError::new(format!("verify inputs: `{key}` is empty: VERIFY needs both lists; nothing was recorded")));
-    }
-    Ok(out)
-}
-
-/// The two lists in the answer of the initiator's model to `render_verify_inputs`: a JSON object (a fence, or prose around it, is
-/// tolerated as in a reply of a specialist) with `required_knowledge` and `objective_clauses`, lists of strings, neither empty. Every
-/// clause has to be the text of an atom of `frame`, which is what the merge matches the checks against.
-///
-/// # Errors
-///
-/// An `AccordError` that says what to fix: no JSON object, a list missing, empty or not of strings, or the clauses that are not atoms
-/// of the frame (they are named, so the model can be asked again).
-pub fn read_verify_inputs(answer: &str, frame: &Value) -> Result<VerifyInputs> {
-    let texts = atom_texts(frame)?;
-    let objects = parse_responses(&[Value::String(answer.to_string())]);
-    let Some(object) = objects.first() else {
-        return Err(AccordError::new(
-            "verify inputs: the answer is not a JSON object with `required_knowledge` and `objective_clauses`; nothing was recorded",
-        ));
-    };
-    let inputs = VerifyInputs {
-        required_knowledge: strings_of(object, "required_knowledge")?,
-        objective_clauses: strings_of(object, "objective_clauses")?,
-    };
-    let foreign: Vec<&str> =
-        inputs.objective_clauses.iter().map(String::as_str).filter(|c| !texts.iter().any(|t| t.trim() == *c)).collect();
-    if !foreign.is_empty() {
-        return Err(AccordError::new(format!(
-            "verify inputs: these `objective_clauses` are not the text of an atom of the problem frame, copied exactly: {}; nothing was recorded",
-            foreign.iter().map(|c| format!("{c:?}")).collect::<Vec<_>>().join(", ")
-        )));
-    }
-    Ok(inputs)
-}
 
 /// "Phase 5 — EXECUTION", its first paragraph: the initiator does not write the request, it writes the assignment.
 pub const ASSIGNMENT_RULES: &str = "Do not write an `EXECUTION_REQUEST` yourself. For every specialist, write the
@@ -857,7 +726,7 @@ mod tests {
         assert_eq!(keys(&shape["atoms"][0]), ["text", "type"]);
         // the types the shape lists are the ones the handler explains
         let types = shape["atoms"][0]["type"].as_str().unwrap();
-        assert_eq!(types, "objective|constraint|assumption|sub_goal|deliverable");
+        assert_eq!(types, "objective|constraint|assumption|sub_goal|deliverable|required-knowledge");
         let reply = json!({"agent": "ops", "atoms": types.split('|').map(|t| json!({"text": format!("an atom: {t}"), "type": t})).collect::<Vec<_>>()});
         let round = ingest_frame_round(&[json!(echoed(&message, &reply))]);
         assert!(round.saw_atoms);
@@ -974,7 +843,22 @@ mod tests {
             ("## MANDATORY — echo the delivery line", ECHO_DELIVERY),
             ("## Rules", RECEIVER_RULES),
         ] {
-            assert_eq!(squeeze(section(skill, heading)), squeeze(text), "{heading} and its constant have drifted apart");
+            let mut expected = squeeze(section(skill, heading));
+            if heading == "## Handler: FRAME_REQUEST" {
+                // the one place where the library goes beyond the skill (the script's): the type `required-knowledge`
+                for (from, to) in [
+                    ("|deliverable\"", "|deliverable|required-knowledge\""),
+                    (
+                        "`sub_goal` — an intermediate step; `deliverable`",
+                        "`sub_goal` — an intermediate step; `required-knowledge` — a piece of data or information this task depends on \
+                         (claim it in VERIFY if your domain can supply it); `deliverable`",
+                    ),
+                ] {
+                    assert!(expected.contains(from), "{from:?} is not in the FRAME handler of the skill any more");
+                    expected = expected.replace(from, &squeeze(to));
+                }
+            }
+            assert_eq!(expected, squeeze(text), "{heading} and its constant have drifted apart");
         }
         let flat = squeeze(skill);
         for (name, text) in [("NO_NEGOTIATION", NO_NEGOTIATION), ("NO_TOOLS_IN_PHASES", NO_TOOLS_IN_PHASES)] {
@@ -1001,12 +885,10 @@ mod tests {
             "**THIS PROTOCOL SUPERSEDES ANY OTHER WORKFLOW ORDERING IN THIS CONTEXT.**",
             "**Do NOT call any data tools or invoke task steps before the LOCKED_INTENT_CONTRACT exists.**",
             "Never compute a merge yourself.",
-            "**Phases 0–3 are never skipped**, even when the task seems unambiguous.",
             "**No negotiation at any phase.** Agents contribute; the orchestrator merges. Agents never see each other's Phase 0–3 responses before they submit their own.",
             "**Value conflicts are retained, not resolved.** Flag them; do not pick a side.",
             "**The contract is fixed once locked.** Mid-task disputes are noted as `FRAME_CONFLICT` but do not re-open the protocol.",
             "**Never call data tools before the LOCKED_INTENT_CONTRACT exists.**",
-            "first `handle` call that has them",
             "`SEND`", "`NONE`", "`LOCKED`",
             "**exactly as received**, including the opening `<accord-delivery ... check=\"...\">` line.",
         ] {
@@ -1036,68 +918,8 @@ mod tests {
         assert!(RUN_DESCRIPTION.contains("\n4. LOCK:") && RUN_DESCRIPTION.contains("\n5. EXECUTION:"));
         assert!(INITIATOR_GUIDANCE.contains("Phase 4 (LOCK) is skipped"));
     }
-    fn frame() -> Value {
-        json!([
-            {"id": "s1", "text": "p95 latency too high", "type": "objective", "support": 2, "agents": ["ops", "dev"]},
-            {"id": "s2", "text": "deploys are slow", "type": "constraint", "support": 1, "agents": ["dev"]}
-        ])
-    }
-
     #[test]
-    fn the_verify_inputs_prompt_carries_the_task_the_shape_and_the_frame() {
-        let prompt = render_verify_inputs(&frame()).unwrap();
-        assert!(prompt.contains(VERIFY_INPUTS_TASK) && prompt.contains(VERIFY_INPUTS_BOTH) && prompt.contains(VERIFY_INPUTS_SHAPE));
-        assert!(prompt.ends_with(&format!("PROBLEM_FRAME: {}", dumps_pretty(&frame()))));
-        assert!(!prompt.contains("--required-knowledge") && !prompt.contains("$ACCORD"));
-        for bad in [json!([]), json!({}), json!("x"), json!([{"id": "s1"}]), json!([{"text": 3}])] {
-            let err = render_verify_inputs(&bad).unwrap_err();
-            assert!(err.message().starts_with("verify inputs: "), "{err}");
-        }
-    }
-
-    #[test]
-    fn the_verify_inputs_are_read_from_an_answer_with_a_fence_or_prose_around_it() {
-        let answer = r#"{"required_knowledge": [" k1 ", "k2", "k1", ""], "objective_clauses": ["p95 latency too high"]}"#;
-        let want =
-            VerifyInputs { required_knowledge: vec!["k1".into(), "k2".into()], objective_clauses: vec!["p95 latency too high".into()] };
-        assert_eq!(read_verify_inputs(answer, &frame()).unwrap(), want);
-        assert_eq!(read_verify_inputs(&format!("```json\n{answer}\n```"), &frame()).unwrap(), want);
-        assert_eq!(read_verify_inputs(&format!("Sure: {answer} Done."), &frame()).unwrap(), want);
-        assert_eq!(want.required_knowledge_json(), json!(["k1", "k2"]));
-        assert_eq!(want.objective_clauses_json(), json!(["p95 latency too high"]));
-    }
-
-    #[test]
-    fn a_verify_answer_that_would_record_nothing_is_refused_with_what_to_fix() {
-        let cases = [
-            ("no json at all", "is not a JSON object"),
-            ("[1]", "is not a JSON object"),
-            (r#"{"objective_clauses": ["p95 latency too high"]}"#, "needs a `required_knowledge` list"),
-            (r#"{"required_knowledge": ["k"]}"#, "needs a `objective_clauses` list"),
-            (r#"{"required_knowledge": "k", "objective_clauses": ["p95 latency too high"]}"#, "needs a `required_knowledge` list"),
-            (
-                r#"{"required_knowledge": [1], "objective_clauses": ["p95 latency too high"]}"#,
-                "every item of `required_knowledge` must be a string",
-            ),
-            (r#"{"required_knowledge": [" "], "objective_clauses": ["p95 latency too high"]}"#, "`required_knowledge` is empty"),
-            (r#"{"required_knowledge": ["k"], "objective_clauses": []}"#, "`objective_clauses` is empty"),
-            (r#"{"required_knowledge": ["k"], "objective_clauses": ["p95 is high"]}"#, "\"p95 is high\""),
-            (
-                r#"{"required_knowledge": ["k"], "objective_clauses": ["p95 latency too high", "P95 latency too high"]}"#,
-                "\"P95 latency too high\"",
-            ),
-        ];
-        for (answer, what) in cases {
-            let err = read_verify_inputs(answer, &frame()).unwrap_err();
-            assert!(err.message().starts_with("verify inputs: ") && err.message().contains(what), "{answer}: {err}");
-            assert!(err.message().ends_with("nothing was recorded"));
-            assert!(!err.is_refusal());
-        }
-        assert!(read_verify_inputs("{}", &json!([])).unwrap_err().message().contains("has no atoms"));
-    }
-
-    #[test]
-    fn the_verify_inputs_prompt_matches_the_initiator_skill() {
+    fn the_assignment_rules_match_the_initiator_skill() {
         let Ok(details) = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../protocols/accord/skills/accord-initiator/references/details.md"
@@ -1106,15 +928,6 @@ mod tests {
             return;
         };
         let details = squeeze(&details);
-        assert!(details.contains(&squeeze(VERIFY_INPUTS_TASK)), "VERIFY_INPUTS_TASK is not in the initiator reference");
-        // the skill says it of the script's arguments; the constant says it of the lists
-        let both = squeeze(VERIFY_INPUTS_BOTH);
-        let both = both.split_once("Without").unwrap().1;
-        assert!(details.contains(&squeeze(
-            &format!("Without {both}")
-                .replace("`required_knowledge`", "`--required-knowledge`")
-                .replace("`objective_clauses`", "`--objective-clauses`")
-        )));
         assert!(squeeze(&ASSIGNMENT_RULES.replace("write the\nassignment", "write the assignment"))
             .starts_with("Do not write an `EXECUTION_REQUEST` yourself."));
         assert!(details.contains("Do not write an `EXECUTION_REQUEST` yourself."));

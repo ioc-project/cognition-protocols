@@ -10,6 +10,13 @@ runs hand-written inputs and randomized ones (seed 7) through the same functions
 randomized function, and four sessions. `tests/differential.rs` checks that the library prints the same text, byte for byte; the same
 test runs a larger file of the same shape when `ACCORD_DIFF_CASES` names one.
 
+One deliberate exception: from the step `diverges_at` of a case, the library does not follow the script. The script sends VERIFY with the
+lists the caller gave, empty when it gave none; the library takes the lists from the problem frame when it builds the VERIFY requests
+(`required-knowledge` and `objective` atoms), and skips VERIFY when both are empty. The two `session` cases (71, 72) of `golden.json` and the
+two sequences (`run-key-3`, `self-driving-1`) of `cli.json` hand their lists to `handle` after that point, so the script runs VERIFY and the
+library has locked. The steps before `diverges_at` are still the script's, byte for byte; the steps after it are not compared, and the
+library's own tests (`tests/session.rs`) cover what it does there.
+
 # CLI transcripts
 
 `cli.json` is a list of command sequences run through `accord_initiator.py` (with `ACCORD_EMBEDDING=off`), each `{"name", "env",

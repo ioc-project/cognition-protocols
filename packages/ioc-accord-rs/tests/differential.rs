@@ -167,8 +167,21 @@ fn check_file(path: &std::path::Path) -> usize {
     let mut failures = Vec::new();
     for (i, case) in cases.iter().enumerate() {
         let func = s(case, "fn");
-        let got = dumps_pretty(&run(func, &case["input"]));
+        let result = run(func, &case["input"]);
         let want = s(case, "expected");
+        if let Some(k) = case["diverges_at"].as_u64() {
+            // the library goes its own way from step `k` of this session (`fixtures/README.md`): the steps before it are still the script's
+            let k = k as usize;
+            let before = |v: &Value| v["ok"]["steps"].as_array().unwrap()[..k].to_vec();
+            let want: Value = serde_json::from_str(want).unwrap();
+            if before(&result) != before(&want) {
+                failures.push(format!(
+                    "case {i} ({func}) differs in the first {k} steps, before the one where the library parts from the script"
+                ));
+            }
+            continue;
+        }
+        let got = dumps_pretty(&result);
         if got != want {
             let at = got.chars().zip(want.chars()).take_while(|(a, b)| a == b).count();
             let ctx = |t: &str| t.chars().skip(at.saturating_sub(80)).take(200).collect::<String>();
