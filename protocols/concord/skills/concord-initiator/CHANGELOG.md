@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/ioc-project/cognition-protocols/compare/concord-initiator-v0.3.0...concord-initiator-v0.4.0) (2026-12-10)
+
+
+### Features
+
+* **concord:** run the skills with uvx ioc-concord ([#129](https://github.com/ioc-project/cognition-protocols/issues/129)) ([8eed01f](https://github.com/ioc-project/cognition-protocols/commit/8eed01feb0f85cc8d7be2212bfeb89309efa3999))
+
 ## [0.3.0](https://github.com/ioc-project/cognition-protocols/compare/concord-initiator-v0.2.0...concord-initiator-v0.3.0) (2026-11-27)
 
 
