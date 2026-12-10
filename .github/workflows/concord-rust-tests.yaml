@@ -12,8 +12,6 @@ on:
       - "rustfmt.toml"
       - "protocols/concord/spec/fixtures/**"
       - "protocols/accord/skills/**" # the tests of ioc-accord compare its guidance with these files
-      - "docs/protocols/concord/a2a-binding.md" # the tests of ioc-concord compare the constants of `a2a_binding` with these documents
-      - "docs/protocols/accord/a2a-binding.md" # the same, for ioc-accord
       - "justfile"
       - "Cargo.toml"
       - "Cargo.lock"
