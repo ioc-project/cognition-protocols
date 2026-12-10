@@ -29,7 +29,7 @@
 //! * `state`: the state of a session, and its id and the path of its file under a run key
 //! * `messages`: the request of each phase, the delivery check, the execution request
 //! * `guidance`: what a model is told: the handler of each request (`Task`, `render_task`), `RUN_DESCRIPTION`, `INITIATOR_GUIDANCE`, and the
-//!   initiator's two model steps (`render_verify_inputs`, `render_assignment`, with the readers of their answers)
+//!   initiator's model step before EXECUTION (`render_assignment`, with the reader of its answer)
 //! * `a2a_binding`: what the A2A binding fixes: the media type and the AgentCard skill
 //! * `session`: the commands, self-driving (`init` + `handle`) or phase by phase
 //! * `cli`: the `ioc-accord` command as a function (feature `cli`): the script's command line, its output and its state file

@@ -117,7 +117,8 @@ fn a_self_driving_session_runs_from_init_to_the_execution_messages() {
         for agent in ["ops", "dev"] {
             let text = reply(&dir, STATE, agent, answer(&phase, agent));
             let mut args = vec!["handle", "--agent", agent, "--reply", &text];
-            if phase == "verify" {
+            if phase == "ground" {
+                // the lists go to the call that completes GROUND, where the VERIFY requests are built (the frame has no atom to derive them from)
                 args.extend(["--required-knowledge", "[\"ops-k\", \"dev-k\", \"gap\"]", "--objective-clauses", "[\"p95 under 200ms\"]"]);
             }
             last = ok(&go(dir.path(), &args, ""));
@@ -360,6 +361,10 @@ fn replay(case: &Value) -> Vec<String> {
     let mut sid = String::from("{SID}");
     let mut failures = Vec::new();
     for (i, step) in case["steps"].as_array().unwrap().iter().enumerate() {
+        if case["diverges_at"].as_u64() == Some(i as u64) {
+            // the library goes its own way from here (`fixtures/README.md`): the steps before were still the script's
+            break;
+        }
         let fill = |s: &str| s.replace("{SID}", &sid);
         for (file, content) in step["files"].as_object().unwrap() {
             let path = dir.path().join(file);
