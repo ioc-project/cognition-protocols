@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/ioc-project/cognition-protocols/releases/tag/ioc-concord-v0.3.0) - 2026-12-10
+
+### Added
+
+- *(ioc-protocols)* implement the a2a bindings into the rs libraries ([#197](https://github.com/ioc-project/cognition-protocols/pull/197))
+- *(ioc-concord)* add the ioc-concord command to the crate ([#130](https://github.com/ioc-project/cognition-protocols/pull/130))
+- *(ioc-concord-rs)* add the API for other languages and a Python package built on it ([#128](https://github.com/ioc-project/cognition-protocols/pull/128))
+- *(concord)* add concord lib in rust ([#125](https://github.com/ioc-project/cognition-protocols/pull/125))
+
+### Other
+
+- share the message and state code in ioc-protocol ([#150](https://github.com/ioc-project/cognition-protocols/pull/150))
+- release the Rust crates with release-plz ([#140](https://github.com/ioc-project/cognition-protocols/pull/140))
+- add a Rust workspace ([#135](https://github.com/ioc-project/cognition-protocols/pull/135))
+
 ## [0.2.0](https://github.com/ioc-project/cognition-protocols/compare/ioc-concord-v0.1.0...ioc-concord-v0.2.0) (2026-11-27)
 
 
