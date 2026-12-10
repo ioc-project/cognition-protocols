@@ -13,6 +13,8 @@
 //!   rather than of the script)
 //! * `render_verify_inputs(frame)`, `read_verify_inputs(answer, frame)`: the initiator's model step before VERIFY (the two lists the
 //!   merge needs) and the reading of its answer
+//! * `verify_inputs_from_frame(frame)`: the same two lists, derived from the frame by code, for a host that runs the initiator with no
+//!   model (it uses this in place of the two functions above)
 //! * `render_assignment(agent, task, contract)`, `read_assignment(answer)`: the initiator's model step before EXECUTION (the assignment
 //!   of a specialist) and the reading of its answer
 //! * `Task::parse(message)`: the task a request is, from its text
@@ -586,6 +588,50 @@ impl VerifyInputs {
     }
 }
 
+/// The two lists VERIFY needs, derived from the problem frame by code: the host of an initiator that runs with no model uses this in
+/// place of the `render_verify_inputs` / `read_verify_inputs` step. `frame` is what `render_verify_inputs` takes: the frame of the
+/// state (`Session::problem_frame`), its atoms as `{"id", "text", "type", "support", ...}`.
+///
+/// * `objective_clauses`: the `text` of each atom whose `type` is exactly `objective`.
+/// * `required_knowledge`: the `text` of each atom whose `type` is exactly `required-knowledge`. The FRAME handler (the receiver skill's)
+///   does not ask for this type yet, so the list is empty until a specialist reports it; the type is read here so that adding it to
+///   the skill needs no change of the API.
+///
+/// Each text is trimmed, in the order of the frame, without blanks and without repeats (the first one stays). An atom with no `type`, or
+/// with another one, is left out. The clauses are the text of atoms of the frame as they are, which is what the merge matches the checks
+/// against (`read_verify_inputs` checks the same property of the lists of a model).
+///
+/// Unlike `read_verify_inputs`, either list may be empty, and so may the frame: a frame with no `objective` atom is valid. The lists go to
+/// `Session::handle` (`required_knowledge_json()` and `objective_clauses_json()` are what it takes; an empty array is treated as not
+/// given), and the contract then says so with a `coverage_untested` warning for a list that is empty.
+///
+/// The lists go to the first `handle` call that has them, and at the latest to the call that completes GROUND (or CLARIFY, when it runs):
+/// the VERIFY requests are built then and carry them. The frame is complete once FRAME has run its two rounds.
+///
+/// # Errors
+///
+/// An `AccordError` when `frame` is not a list, or an atom of it has no `text` (of any type: the frame is not what the merge produces).
+pub fn verify_inputs_from_frame(frame: &Value) -> Result<VerifyInputs> {
+    let atoms = frame.as_array().ok_or_else(|| AccordError::new("verify inputs: the problem frame is not a list of atoms"))?;
+    let mut inputs = VerifyInputs { required_knowledge: Vec::new(), objective_clauses: Vec::new() };
+    for atom in atoms {
+        let text = atom
+            .get("text")
+            .and_then(Value::as_str)
+            .ok_or_else(|| AccordError::new("verify inputs: an atom of the problem frame has no `text`"))?
+            .trim();
+        let list = match atom.get("type").and_then(Value::as_str) {
+            Some("objective") => &mut inputs.objective_clauses,
+            Some("required-knowledge") => &mut inputs.required_knowledge,
+            _ => continue,
+        };
+        if !text.is_empty() && !list.iter().any(|t| t == text) {
+            list.push(text.to_string());
+        }
+    }
+    Ok(inputs)
+}
+
 /// The strings of a list of the answer, trimmed, without blanks and without repeats (the first one stays).
 fn strings_of(answer: &serde_json::Map<String, Value>, key: &str) -> Result<Vec<String>> {
     let list = answer.get(key).and_then(Value::as_array).ok_or_else(|| {
@@ -1094,6 +1140,104 @@ mod tests {
             assert!(!err.is_refusal());
         }
         assert!(read_verify_inputs("{}", &json!([])).unwrap_err().message().contains("has no atoms"));
+    }
+
+    fn lists(frame: &Value) -> (Vec<String>, Vec<String>) {
+        let inputs = verify_inputs_from_frame(frame).unwrap();
+        (inputs.required_knowledge, inputs.objective_clauses)
+    }
+
+    #[test]
+    fn the_verify_inputs_of_a_frame_are_its_objectives_and_only_those_in_order() {
+        let (knowledge, clauses) = lists(&frame());
+        assert_eq!(clauses, ["p95 latency too high"]);
+        assert!(knowledge.is_empty());
+
+        let frame = json!([
+            {"id": "s1", "text": "second goal", "type": "objective"},
+            {"id": "s2", "text": "a limit", "type": "constraint"},
+            {"id": "s3", "text": "first goal", "type": "objective"},
+            {"id": "s4", "text": "a step", "type": "sub_goal"}
+        ]);
+        assert_eq!(lists(&frame).1, ["second goal", "first goal"]);
+    }
+
+    #[test]
+    fn the_verify_inputs_of_a_frame_are_trimmed_and_without_blanks_or_repeats() {
+        let frame = json!([
+            {"text": "  goal  ", "type": "objective"},
+            {"text": "goal", "type": "objective"},
+            {"text": "   ", "type": "objective"},
+            {"text": "", "type": "required-knowledge"},
+            {"text": "Goal", "type": "objective"},
+            {"text": "\tneed\n", "type": "required-knowledge"},
+            {"text": "need", "type": "required-knowledge"}
+        ]);
+        // repeats are exact, after the trim: a different case is another clause
+        assert_eq!(lists(&frame), (vec!["need".to_string()], vec!["goal".to_string(), "Goal".to_string()]));
+    }
+
+    #[test]
+    fn an_atom_with_another_type_or_none_is_left_out_but_still_needs_a_text() {
+        let frame = json!([
+            {"text": "no type"},
+            {"text": "null type", "type": null},
+            {"text": "unknown", "type": "risk"},
+            {"text": "case counts", "type": "Objective"},
+            {"text": "not exact", "type": " objective"},
+            {"text": "kept", "type": "objective"}
+        ]);
+        assert_eq!(lists(&frame), (vec![], vec!["kept".to_string()]));
+
+        for bad in
+            [json!([{"type": "objective"}]), json!([{"text": 3, "type": "objective"}]), json!([{"id": "s1", "type": "risk"}]), json!([1])]
+        {
+            let err = verify_inputs_from_frame(&bad).unwrap_err();
+            assert_eq!(err.message(), "verify inputs: an atom of the problem frame has no `text`", "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_required_knowledge_atom_is_read_though_the_frame_handler_does_not_ask_for_the_type() {
+        let frame = json!([
+            {"text": "the deploy time", "type": "required-knowledge"},
+            {"text": "p95 latency too high", "type": "objective"},
+            {"text": "the on-call rota", "type": "required-knowledge"}
+        ]);
+        let inputs = verify_inputs_from_frame(&frame).unwrap();
+        assert_eq!(inputs.required_knowledge_json(), json!(["the deploy time", "the on-call rota"]));
+        assert_eq!(inputs.objective_clauses_json(), json!(["p95 latency too high"]));
+        // the handler is the receiver skill's, which has the five types: the library does not add one
+        assert!(!FRAME_HANDLER.contains("required-knowledge"));
+    }
+
+    #[test]
+    fn a_frame_without_atoms_of_a_type_gives_an_empty_list_not_an_error() {
+        let only_constraints = json!([{"text": "a limit", "type": "constraint"}]);
+        assert_eq!(lists(&only_constraints), (vec![], vec![]));
+        assert_eq!(lists(&json!([])), (vec![], vec![]));
+        // `read_verify_inputs` refuses both, because it is the reading of what a model wrote
+        assert!(read_verify_inputs(r#"{"required_knowledge": [], "objective_clauses": []}"#, &only_constraints).is_err());
+    }
+
+    #[test]
+    fn a_frame_that_is_not_a_list_is_refused() {
+        for bad in [json!({}), json!("x"), json!(null), json!({"text": "a", "type": "objective"})] {
+            let err = verify_inputs_from_frame(&bad).unwrap_err();
+            assert_eq!(err.message(), "verify inputs: the problem frame is not a list of atoms", "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_derived_lists_are_what_read_verify_inputs_accepts_for_the_same_frame() {
+        let frame = json!([
+            {"id": "s1", "text": "  p95 latency too high ", "type": "objective", "support": 2},
+            {"id": "s2", "text": "deploys are slow", "type": "objective", "support": 1},
+            {"id": "s3", "text": "the deploy time", "type": "required-knowledge", "support": 1}
+        ]);
+        let derived = verify_inputs_from_frame(&frame).unwrap();
+        let answer = json!({"required_knowledge": derived.required_knowledge, "objective_clauses": derived.objective_clauses});
+        assert_eq!(read_verify_inputs(&answer.to_string(), &frame).unwrap(), derived);
     }
 
     #[test]

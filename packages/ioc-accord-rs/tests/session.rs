@@ -5,6 +5,7 @@
 //! A session end to end: self-driving through every phase, the delivery checks and what a failed command keeps, and the commands of
 //! the phase-by-phase mode.
 
+use ioc_accord::guidance::verify_inputs_from_frame;
 use ioc_accord::messages::find_check;
 use ioc_accord::session::{InitArgs, Session};
 use serde_json::{json, Value};
@@ -210,4 +211,82 @@ fn an_empty_reply_is_counted_with_the_replies_that_lack_the_header() {
     s.handle("ops", " \n\t ", None, None).unwrap();
     assert_eq!(s.state()["handle_replies"]["frame_0"]["ops"], "");
     assert_eq!(s.state()["defects"].as_array().unwrap().len(), 1);
+}
+
+// A host that runs the initiator with no model: the key terms are given by the caller, the lists VERIFY needs come from the frame by
+// code, and the run stops at the lock, with no assignment and no EXECUTION request.
+
+/// The text of a list of a VERIFY request (`REQUIRED_KNOWLEDGE`, `OBJECTIVE_CLAUSES`).
+fn list_in(message: &Value, label: &str) -> Value {
+    let text = message.as_str().unwrap();
+    let start = text.find(&format!("{label}: ")).unwrap_or_else(|| panic!("no {label}")) + label.len() + 2;
+    let end = start + text[start..].find("\n\n").unwrap();
+    serde_json::from_str(&text[start..end]).unwrap()
+}
+
+#[test]
+fn a_run_with_no_model_takes_the_verify_lists_from_the_frame_and_ends_at_the_lock() {
+    let (mut s, out) = start("ops,dev", "latency");
+    let mut messages = out["messages"].clone();
+    s.handle("ops", &answer(&messages["ops"], json!({"agent": "ops", "roles": ["sre"]})), None, None).unwrap();
+    let out = s.handle("dev", &answer(&messages["dev"], json!({"agent": "dev", "roles": ["dev"]})), None, None).unwrap();
+    messages = out["messages"].clone();
+
+    // atoms of several types, none of them `required-knowledge`: the receiver skill's FRAME handler does not ask for it
+    let ops = json!({"agent": "ops", "atoms": [
+        {"text": "p95 latency below 200ms", "type": "objective"},
+        {"text": "no downtime during the change", "type": "constraint"},
+        {"text": "the deploy pipeline is healthy", "type": "assumption"}
+    ]});
+    let dev = json!({"agent": "dev", "atoms": [
+        {"text": "p95 latency below 200ms", "type": "objective"},
+        {"text": "a rollback script", "type": "deliverable"},
+        {"text": "error rate under 1 percent", "type": "objective"}
+    ]});
+    for _ in 0..2 {
+        s.handle("ops", &answer(&messages["ops"], ops.clone()), None, None).unwrap();
+        let out = s.handle("dev", &answer(&messages["dev"], dev.clone()), None, None).unwrap();
+        messages = out["messages"].clone();
+    }
+    assert_eq!(s.phase_key().unwrap(), "ground");
+
+    let inputs = verify_inputs_from_frame(s.problem_frame().unwrap()).unwrap();
+    assert_eq!(inputs.objective_clauses, ["p95 latency below 200ms", "error rate under 1 percent"]);
+    assert!(inputs.required_knowledge.is_empty());
+
+    // the lists go to the call that completes GROUND, and the VERIFY requests carry them
+    s.handle("ops", &answer(&messages["ops"], json!({"agent": "ops", "units": {"latency": "ms"}})), None, None).unwrap();
+    let out = s
+        .handle(
+            "dev",
+            &answer(&messages["dev"], json!({"agent": "dev", "units": {"latency": "ms"}})),
+            Some(inputs.required_knowledge_json()),
+            Some(inputs.objective_clauses_json()),
+        )
+        .unwrap();
+    assert_eq!(out["phase"], "verify");
+    for agent in ["ops", "dev"] {
+        assert_eq!(list_in(&out["messages"][agent], "OBJECTIVE_CLAUSES"), json!(["p95 latency below 200ms", "error rate under 1 percent"]));
+        assert_eq!(list_in(&out["messages"][agent], "REQUIRED_KNOWLEDGE"), json!([]));
+    }
+    messages = out["messages"].clone();
+
+    let a = json!({"agent": "ops", "holds": ["latency"], "checks": [{"criterion": "load test", "covers": ["p95 latency below 200ms"]}]});
+    s.handle("ops", &answer(&messages["ops"], a), None, None).unwrap();
+    let out = s.handle("dev", &answer(&messages["dev"], json!({"agent": "dev", "holds": [], "checks": []})), None, None).unwrap();
+
+    // the run ends here: the contract is locked, and the caller reports it (`execution_message` is never called)
+    assert_eq!(out["status"], "LOCKED");
+    let contract = &out["locked_intent_contract"];
+    assert_eq!(contract["status"], "INTENT-LOCKED");
+    let checks = contract["verifiable_objective"]["checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0]["assigned_to"], "ops");
+
+    let flagged: Vec<&str> = contract["flagged_items"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(!flagged.iter().any(|f| f.starts_with("coverage_untested") && f.contains("--objective-clauses")), "{flagged:?}");
+    assert!(
+        flagged.iter().any(|f| f.starts_with("coverage_untested") && f.contains("--required-knowledge")),
+        "the list of required knowledge is empty: {flagged:?}"
+    );
 }

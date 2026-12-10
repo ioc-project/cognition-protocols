@@ -101,6 +101,17 @@ impl Session {
         self.state
     }
 
+    /// The problem frame: the atoms the specialists agreed on in FRAME, as `{"id", "text", "type", "support", "agents"}` (the `frame` of
+    /// the state). It is final once the second round of FRAME has been recorded, which is when the lists VERIFY needs can be taken from it
+    /// (`guidance::verify_inputs_from_frame`). The name `frame` is the command that merges a round.
+    ///
+    /// # Errors
+    ///
+    /// An `AccordError` when the state has no list under `frame`.
+    pub fn problem_frame(&self) -> Result<&Value> {
+        self.state.get("frame").filter(|f| f.is_array()).ok_or_else(|| AccordError::new("problem_frame: the state has no frame"))
+    }
+
     /// The text of the state file, byte for byte what the script writes.
     pub fn dump(&self) -> String {
         dump_state(&self.state)
