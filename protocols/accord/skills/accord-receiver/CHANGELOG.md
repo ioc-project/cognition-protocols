@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/ioc-project/cognition-protocols/compare/accord-receiver-v0.1.1...accord-receiver-v0.2.0) (2026-12-10)
+
+
+### Features
+
+* **accord-rs:** add guidance.rs to the library ([#192](https://github.com/ioc-project/cognition-protocols/issues/192)) ([7d0b08f](https://github.com/ioc-project/cognition-protocols/commit/7d0b08fbabfe22f482e1c1203bb35e80ecd696bd))
+
 ## [0.1.1](https://github.com/ioc-project/cognition-protocols/compare/accord-receiver-v0.1.0...accord-receiver-v0.1.1) (2026-11-12)
 
 
