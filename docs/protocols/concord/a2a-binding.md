@@ -123,7 +123,7 @@ with an A2A hub is for the cases where no shared channel exists.
 ### Group communication (basic)
 
 The agents of a run share a broadcast channel — for example an
-[A2A collaborative task](https://github.com/a2aproject/experimental-cpb-slimrpc/blob/main/spec/v1/a2a-collaborative-task.md).
+[A2A collaborative task](https://github.com/a2aproject/experimental-ext-collaborative-task/blob/main/spec/v1/a2a-collaborative-task.md).
 This is the *broadcast channel* of the specification: every agent sends to the channel and reads from it,
 and nothing relays. No CONCORD participant does anything for the transport.
 

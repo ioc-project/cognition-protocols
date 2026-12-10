@@ -20,12 +20,14 @@
 //! * `check`: the short SHA-256 fingerprint
 //! * `xml`: escaping, the root start tag, locating an XML message in a text, and the integrity check of a document
 //! * `message`: `MessageError` and its kinds, `Decode`, `Encode`, `read`
+//! * `media`: whether a `mediaType` is the media type of a protocol
 //! * `store`: `Store`, `Codec`, `StoreError`, and the backends `store::file` and `store::memory`
 //! * `path`: the path of a state file isolated under a run key
 //! * `lock`: an exclusive lock on a file of its own
 
 pub mod check;
 pub mod lock;
+pub mod media;
 pub mod message;
 pub mod path;
 pub mod store;

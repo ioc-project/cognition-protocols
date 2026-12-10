@@ -47,6 +47,19 @@ function: the caller reads the environment and creates the folder. To keep the s
 [`ioc-protocol`](../ioc-protocol-rs) with `state::StateCodec` (the script's text, loaded over the blank state), and its `FileLock` to
 serialise the commands of one session.
 
+## Using it over A2A
+
+The [A2A binding](../../docs/protocols/accord/a2a-binding.md) fixes two facts that the module `a2a_binding` holds: `a2a_binding::MEDIA_TYPE`
+(`application/vnd.ioc-project.accord`, the `mediaType` of the Part that carries a request or a reply) and `a2a_binding::skill()` (the AgentCard
+skill of a specialist, as JSON; `SKILL_ID`, `SKILL_NAME`, `SKILL_DESCRIPTION` and `SKILL_TAGS` are its fields). `a2a_binding::is_media_type`
+tells whether the `mediaType` of a Part is the one, ignoring case and parameters.
+
+The library never touches the transport. The host builds and reads the A2A messages: it sends each request that `Session` writes as one
+Part, and gives `Session::handle` the text of the Part of the reply, or `""` when the task status has none (refused the first time, and
+recorded with an `unverified_reply` defect the second). Everything that needs an A2A SDK, a clock or a model (`contextId` and `taskId`,
+retries and timeouts, the AgentCard server) stays with the host. A test keeps the constants equal to the document, and
+`tests/fixtures/a2a` holds Parts and the skill to compare the host's A2A types with.
+
 ## The `ioc-accord` command
 
 The feature `cli` adds the module `cli`: the command line of the script, as a function. `cli::run(args, context)` takes the arguments as
@@ -116,6 +129,7 @@ script.
 | `state` | the blank state, loading with defaults, the state file and its `StateCodec`, `resolve_state_path` |
 | `messages` | the request of each phase, the delivery check (`Delivery`, an `Encode`), the execution request |
 | `guidance` | what a model is told, with no skill installed: `render_task` (the handler of a request, its rules, and the request unchanged), `Task`, `RUN_DESCRIPTION`, `INITIATOR_GUIDANCE`; and for the initiator's model, the lists VERIFY needs (`render_verify_inputs`, `read_verify_inputs`) and the assignment of a specialist (`render_assignment`, `read_assignment`) |
+| `a2a_binding` | what the A2A binding fixes: the media type and the AgentCard skill |
 | `session` | `Session` and the commands |
 | `cli` | the `ioc-accord` command (feature `cli`) |
 

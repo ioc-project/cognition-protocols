@@ -1,0 +1,4 @@
+{
+  "text": "<accord-delivery state=\"a1b2c3d4\" check=\"2eb4393a\"></accord-delivery>\n\nFRAME_REQUEST\n\nActivate your `accord-receiver` skill and follow its FRAME_REQUEST handler.\n\nTASK: cut the error rate of checkout\n\nCURRENT_FRAME: []",
+  "mediaType": "application/vnd.ioc-project.accord"
+}

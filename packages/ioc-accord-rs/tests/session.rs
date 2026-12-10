@@ -167,3 +167,47 @@ fn the_phase_by_phase_commands_build_the_same_contract() {
     assert_eq!(s.lock().unwrap(), out["locked_intent_contract"]);
     assert_eq!(s.status().unwrap()["locked"], true);
 }
+
+// A task status that carries no ACCORD Part (the A2A binding) reaches `handle` as an empty reply: no delivery header, so it is the case
+// of a reply that does not echo it. The tests are in FRAME: the roster merge of CONVENE writes the defects of the roster over the list, so
+// a defect recorded there does not outlive the phase.
+
+/// A session of one specialist that has answered CONVENE and is in the first round of FRAME.
+fn in_frame() -> Session {
+    let (mut s, out) = start("ops", "");
+    let out = s.handle("ops", &answer(&out["messages"]["ops"], json!({"agent": "ops", "roles": ["sre"]})), None, None).unwrap();
+    assert_eq!(out["phase"], "frame_0");
+    s
+}
+
+#[test]
+fn an_empty_reply_is_a_reply_without_a_delivery_header_refused_once_then_recorded_with_a_defect() {
+    let mut s = in_frame();
+    let err = s.handle("ops", "", None, None).unwrap_err();
+    assert!(err.is_refusal());
+    assert!(err.message().contains("carried no `<accord-delivery>` check line"), "{}", err.message());
+    assert_eq!(s.state()["check_fail"], json!({"frame_0:ops": 1}));
+    assert_eq!(s.state()["defects"], json!([]), "nothing is recorded the first time");
+    assert!(s.state()["handle_replies"].get("frame_0").is_none());
+
+    s.handle("ops", "", None, None).unwrap();
+    assert_eq!(s.state()["check_fail"], json!({}));
+    assert_eq!(s.state()["handle_replies"]["frame_0"]["ops"], "", "the empty reply is the answer, and it contributes nothing");
+    let defects = s.state()["defects"].as_array().unwrap();
+    assert_eq!(defects.len(), 1);
+    assert_eq!(
+        (&defects[0]["kind"], &defects[0]["agent"], &defects[0]["phase"]),
+        (&json!("unverified_reply"), &json!("ops"), &json!("frame_0"))
+    );
+}
+
+#[test]
+fn an_empty_reply_is_counted_with_the_replies_that_lack_the_header() {
+    let mut s = in_frame();
+    let body = json!({"agent": "ops", "atoms": []}).to_string();
+    // the first attempt is refused whatever it is; the second, a reply of whitespace only, is then recorded as an empty reply
+    assert!(s.handle("ops", &body, None, None).unwrap_err().is_refusal());
+    s.handle("ops", " \n\t ", None, None).unwrap();
+    assert_eq!(s.state()["handle_replies"]["frame_0"]["ops"], "");
+    assert_eq!(s.state()["defects"].as_array().unwrap().len(), 1);
+}
