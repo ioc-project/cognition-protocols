@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/ioc-project/cognition-protocols/compare/concord-spec-v0.1.0...concord-spec-v0.2.0) (2026-12-10)
+
+
+### Features
+
+* **ioc-concord-rs:** add the API for other languages and a Python package built on it ([#128](https://github.com/ioc-project/cognition-protocols/issues/128)) ([9aafe3b](https://github.com/ioc-project/cognition-protocols/commit/9aafe3b7be3d06a95aafe1312add2a3414539cbe))
+* **ioc-protocols:** implement the a2a bindings into the rs libraries ([#197](https://github.com/ioc-project/cognition-protocols/issues/197)) ([eb74ac9](https://github.com/ioc-project/cognition-protocols/commit/eb74ac99b7ad9f9e8dc43bcdb2f6b09c028ab46b))
+
 ## [0.1.0](https://github.com/ioc-project/cognition-protocols/compare/concord-spec-v0.1.0...concord-spec-v0.1.0) (2026-11-27)
 
 
