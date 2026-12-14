@@ -130,5 +130,6 @@ Cisco, October 2026.
 
 ## Next steps
 
+- [A2A Binding](a2a-binding.md) — how to expose and run ACCORD over the Agent-to-Agent protocol
 - [Getting Started](../../getting-started.md) — how to add ACCORD to an existing multi-agent system
 - [Evaluation](../../evaluation/accord.md) — measured results across 150 scenarios: convergence, correctness, cost, and benefit

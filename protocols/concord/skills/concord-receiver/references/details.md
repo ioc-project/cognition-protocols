@@ -3,12 +3,12 @@
 Every output says what to do next in its `NEXT:` line, and every task says what it asks and how to answer it. This file has the
 additional information on how to use the CONCORD receiver skill.
 
-Paths are relative to the skill directory. `<you>` is your agent id.
+`<you>` is your agent id.
 
 ## Commands
 
 Flags before the command: `--me <you>` (required) and `--state-dir DIR` (where the state is kept; default the current directory).
-`scripts/concord_receiver.py --help` lists the commands.
+`uvx --from ioc-concord ioc-concord-receiver --help` lists the commands.
 
 | Command | Reads | Does |
 |---|---|---|
@@ -92,8 +92,6 @@ end you keep your outcome; if messages of the run still arrive, pass them to `re
 
 ## Errors you may see
 
-- `the current directory ... is inside the folder of this skill`: you went into the skill's folder. Run from your own working directory and call the
-  script by its full path, or add `--state-dir DIR` to every call.
 - `there is no run for <you>`: no message has opened it yet. Pass the opening message to `receive`.
 - `refused: ...` under `answer`: see "Your answer".
 - `... got an empty standard input`: pass the message exactly as received.

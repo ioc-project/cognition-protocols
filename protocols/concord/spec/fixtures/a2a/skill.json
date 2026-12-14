@@ -1,0 +1,16 @@
+{
+  "id": "concord-participant",
+  "name": "CONCORD Participant",
+  "description": "Takes part in CONCORD runs as a participant. Accepts a concord-init that lists it, then scores, repairs and confirms from the messages of the other agents on the run's network.",
+  "tags": [
+    "concord",
+    "negotiation",
+    "consensus"
+  ],
+  "inputModes": [
+    "application/vnd.ioc-project.concord+xml"
+  ],
+  "outputModes": [
+    "application/vnd.ioc-project.concord+xml"
+  ]
+}

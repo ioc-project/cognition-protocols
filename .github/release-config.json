@@ -56,10 +56,6 @@
                 }
             ]
         },
-        "packages/ioc-concord": {
-            "package-name": "ioc-concord",
-            "release-type": "python"
-        },
         "packages/ioc-accord": {
             "package-name": "ioc-accord",
             "release-type": "python"

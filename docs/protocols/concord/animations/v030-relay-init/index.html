@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CONCORD v0.3.0 — Initiator starts · relay</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;height:100%}
+.wrap{display:flex;flex-direction:column;height:100%}
+svg{flex:1;display:block;width:100%;height:auto}
+.ctrl{display:flex;align-items:center;gap:10px;padding:7px 14px;background:#060A0E;border-top:1px solid #1A2530}
+.btn{background:#111A24;border:1px solid #1E2D3D;color:#A3C3ED;padding:5px 14px;border-radius:4px;cursor:pointer;font-size:14px;font-family:'Inter',sans-serif}
+.btn:hover{background:#1E2D3D}
+.info{color:#657585;font-size:12px;font-family:'Inter',sans-serif;margin-left:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<svg viewBox="0 0 1200 720" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+  <rect width="1200" height="720" fill="#000"/>
+
+  <text x="600" y="36" text-anchor="middle" font-size="22" font-weight="600" fill="#A3C3ED" font-family="'Inter','Helvetica Neue',Arial,sans-serif">CONCORD v0.3.0 — Initiator starts · star relay</text>
+  <text x="600" y="60" text-anchor="middle" font-size="13" fill="#7F8FA4" font-family="'Inter','Helvetica Neue',Arial,sans-serif">Initiator fires concord-init then mechanically forwards messages — no protocol logic. Specialists decide independently.</text>
+
+  <text id="phase-lbl" x="40" y="104" font-size="16" font-weight="700" fill="#FFA91F" font-family="'Inter','Helvetica Neue',Arial,sans-serif" opacity="0"></text>
+
+  <!-- Static connection lines -->
+  <g opacity="0.2">
+    <line x1="600" y1="425" x2="324" y2="239" stroke="#657585" stroke-width="1"/>
+    <line x1="600" y1="425" x2="876" y2="239" stroke="#657585" stroke-width="1"/>
+    <line x1="600" y1="425" x2="600" y2="623" stroke="#657585" stroke-width="1"/>
+  </g>
+
+  <g id="arrow-layer"></g>
+
+  <!-- Initiator — relay styling (muted) -->
+  <g>
+    <rect id="box-init" x="520" y="393" width="160" height="64" rx="7" fill="#05080B" stroke="#657585" stroke-width="1.8"/>
+    <text x="600" y="420" text-anchor="middle" font-size="15" font-weight="600" fill="#A3C3ED" font-family="'Inter','Helvetica Neue',Arial,sans-serif">Initiator</text>
+    <text x="600" y="437" text-anchor="middle" font-size="11" fill="#657585" font-family="'Inter','Helvetica Neue',Arial,sans-serif">relay (mechanical)</text>
+  </g>
+  <!-- Microservices — specialist + reporter -->
+  <g>
+    <rect id="box-ms" x="244" y="207" width="160" height="64" rx="7" fill="#05080B" stroke="#A3C3ED" stroke-width="1.8"/>
+    <text x="324" y="232" text-anchor="middle" font-size="15" font-weight="600" fill="#A3C3ED" font-family="'Inter','Helvetica Neue',Arial,sans-serif">Microservices</text>
+    <text x="324" y="249" text-anchor="middle" font-size="11" fill="#657585" font-family="'Inter','Helvetica Neue',Arial,sans-serif">specialist · reporter</text>
+  </g>
+  <!-- Monolith -->
+  <g>
+    <rect id="box-mono" x="796" y="207" width="160" height="64" rx="7" fill="#05080B" stroke="#A3C3ED" stroke-width="1.8"/>
+    <text x="876" y="234" text-anchor="middle" font-size="15" font-weight="600" fill="#A3C3ED" font-family="'Inter','Helvetica Neue',Arial,sans-serif">Monolith</text>
+    <text x="876" y="251" text-anchor="middle" font-size="11" fill="#657585" font-family="'Inter','Helvetica Neue',Arial,sans-serif">specialist</text>
+  </g>
+  <!-- Pragmatist -->
+  <g>
+    <rect id="box-prag" x="520" y="591" width="160" height="64" rx="7" fill="#05080B" stroke="#A3C3ED" stroke-width="1.8"/>
+    <text x="600" y="618" text-anchor="middle" font-size="15" font-weight="600" fill="#A3C3ED" font-family="'Inter','Helvetica Neue',Arial,sans-serif">Pragmatist</text>
+    <text x="600" y="635" text-anchor="middle" font-size="11" fill="#657585" font-family="'Inter','Helvetica Neue',Arial,sans-serif">specialist</text>
+  </g>
+
+  <!-- Decision dots (cyan circles, hidden until INIT-REPLY complete) -->
+  <circle id="dot-ms"   cx="412" cy="201" r="7" fill="#17BFFF" opacity="0"/>
+  <circle id="dot-mono" cx="788" cy="201" r="7" fill="#17BFFF" opacity="0"/>
+  <circle id="dot-prag" cx="688" cy="585" r="7" fill="#17BFFF" opacity="0"/>
+
+  <text id="caption" x="600" y="694" text-anchor="middle" font-size="12" fill="#657585" font-family="'Inter','Helvetica Neue',Arial,sans-serif" opacity="0">Initiator starts the run with one message then dumb-forwards. In REPAIR: bottleneck self-identifies and broadcasts concord-repair to ALL — Initiator just relays.</text>
+</svg>
+<div class="ctrl">
+  <button class="btn" id="btn-play">▶</button>
+  <button class="btn" id="btn-step">⏭</button>
+  <span class="info" id="cnt">0 / 6</span>
+</div>
+</div>
+
+<script src="../_shared/anim.js"></script>
+<script>
+const al = document.getElementById('arrow-layer');
+const phaseEl = document.getElementById('phase-lbl');
+
+const initRect = document.getElementById('box-init');
+const msRect   = document.getElementById('box-ms');
+const monoRect = document.getElementById('box-mono');
+const pragRect = document.getElementById('box-prag');
+const dotMs    = document.getElementById('dot-ms');
+const dotMono  = document.getElementById('dot-mono');
+const dotPrag  = document.getElementById('dot-prag');
+
+const P = {
+  init: [600, 425],
+  ms:   [324, 239],
+  mono: [876, 239],
+  prag: [600, 623],
+};
+
+function showDots() {
+  [dotMs, dotMono, dotPrag].forEach(d => {
+    d.style.transition = 'opacity 0.3s';
+    d.setAttribute('opacity', '1');
+  });
+}
+
+const steps = [
+  // ── INIT ────────────────────────────────────────────────────────────────────
+  async () => {
+    phaseEl.style.opacity = '0';
+    await wait(100);
+    phaseEl.textContent = 'INIT';
+    phaseEl.style.transition = 'opacity 0.3s';
+    phaseEl.style.opacity = '1';
+    await wait(300);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'concord-init', C.arrowCyan),
+      sendArrow(al, P.init, P.mono, 'concord-init', C.arrowCyan),
+      sendArrow(al, P.init, P.prag, 'concord-init', C.arrowCyan),
+    ]);
+  },
+
+  // ── INIT-REPLY ───────────────────────────────────────────────────────────────
+  async () => {
+    await setPhaseText(phaseEl, 'INIT-REPLY');
+    // MS replies → Init relays to Mono + Prag
+    await sendArrow(al, P.ms, P.init, 'concord-init-reply', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.mono, 'fwd: init-reply (ms)', C.arrowOrange),
+      sendArrow(al, P.init, P.prag, 'fwd: init-reply (ms)', C.arrowOrange),
+    ]);
+    await wait(200);
+    // Mono replies
+    await sendArrow(al, P.mono, P.init, 'concord-init-reply', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'fwd: init-reply (mono)', C.arrowOrange),
+      sendArrow(al, P.init, P.prag, 'fwd: init-reply (mono)', C.arrowOrange),
+    ]);
+    await wait(200);
+    // Prag replies
+    await sendArrow(al, P.prag, P.init, 'concord-init-reply', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'fwd: init-reply (prag)', C.arrowOrange),
+      sendArrow(al, P.init, P.mono, 'fwd: init-reply (prag)', C.arrowOrange),
+    ]);
+    await wait(200);
+    // Specialists activate
+    showDots();
+  },
+
+  // ── SCORE ────────────────────────────────────────────────────────────────────
+  async () => {
+    await setPhaseText(phaseEl, 'SCORE');
+    await sendArrow(al, P.ms, P.init, 'concord-score', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.mono, 'fwd: score (ms)', C.arrowOrange),
+      sendArrow(al, P.init, P.prag, 'fwd: score (ms)', C.arrowOrange),
+    ]);
+    await sendArrow(al, P.mono, P.init, 'concord-score', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'fwd: score (mono)', C.arrowOrange),
+      sendArrow(al, P.init, P.prag, 'fwd: score (mono)', C.arrowOrange),
+    ]);
+    await sendArrow(al, P.prag, P.init, 'concord-score', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'fwd: score (prag)', C.arrowOrange),
+      sendArrow(al, P.init, P.mono, 'fwd: score (prag)', C.arrowOrange),
+    ]);
+  },
+
+  // ── REPAIR — bottleneck self-identifies, broadcasts via relay ─────────────
+  async () => {
+    await setPhaseText(phaseEl, 'REPAIR');
+    // v0.3.0: Pragmatist self-identifies, sends concord-repair to relay center
+    await sendArrow(al, P.prag, P.init, 'concord-repair', C.arrowOrange);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'fwd: repair', C.arrowOrange),
+      sendArrow(al, P.init, P.mono, 'fwd: repair', C.arrowOrange),
+    ]);
+  },
+
+  // ── SCORE (r1) ───────────────────────────────────────────────────────────────
+  async () => {
+    await setPhaseText(phaseEl, 'SCORE (r1)');
+    await sendArrow(al, P.ms, P.init, 'concord-score', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.mono, 'fwd: score (ms)', C.arrowOrange),
+      sendArrow(al, P.init, P.prag, 'fwd: score (ms)', C.arrowOrange),
+    ]);
+    await sendArrow(al, P.mono, P.init, 'concord-score', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'fwd: score (mono)', C.arrowOrange),
+      sendArrow(al, P.init, P.prag, 'fwd: score (mono)', C.arrowOrange),
+    ]);
+    await sendArrow(al, P.prag, P.init, 'concord-score', C.arrowBlue);
+    await Promise.all([
+      sendArrow(al, P.init, P.ms,   'fwd: score (prag)', C.arrowOrange),
+      sendArrow(al, P.init, P.mono, 'fwd: score (prag)', C.arrowOrange),
+    ]);
+    // Specialists evaluate — flash green
+    await Promise.all([
+      flashBox(msRect,   C.successStroke, C.agentStroke),
+      flashBox(monoRect, C.successStroke, C.agentStroke),
+      flashBox(pragRect, C.successStroke, C.agentStroke),
+    ]);
+  },
+
+  // ── RESULT ───────────────────────────────────────────────────────────────────
+  async () => {
+    await setPhaseText(phaseEl, 'RESULT  ✓ SUCCESS');
+    await sendArrow(al, P.ms, P.init, 'concord-result', C.arrowCyan);
+    await Promise.all([
+      sendArrow(al, P.init, P.mono, 'fwd: result', C.arrowOrange),
+      sendArrow(al, P.init, P.prag, 'fwd: result', C.arrowOrange),
+    ]);
+    const captionEl = document.getElementById('caption');
+    captionEl.style.transition = 'opacity 0.5s';
+    captionEl.style.opacity = '1';
+  },
+];
+
+const player = new Player(steps,
+  document.getElementById('btn-play'),
+  document.getElementById('btn-step'),
+  document.getElementById('cnt'));
+
+document.getElementById('btn-play').onclick = () => player.toggle();
+document.getElementById('btn-step').onclick = () => player.stepFwd();
+
+player.play();
+</script>
+</body>
+</html>

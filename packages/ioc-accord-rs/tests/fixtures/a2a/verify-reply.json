@@ -1,0 +1,4 @@
+{
+  "text": "<accord-delivery state=\"a1b2c3d4\" check=\"40aab420\"></accord-delivery>\n\n{\"agent\":\"telemetry\",\"holds\":[\"the error rate of checkout\"],\"checks\":[{\"criterion\":\"error rate under 1% over a day\",\"covers\":[\"error rate too high\"]}]}",
+  "mediaType": "application/vnd.ioc-project.accord"
+}

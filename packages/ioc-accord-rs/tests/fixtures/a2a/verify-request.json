@@ -1,0 +1,4 @@
+{
+  "text": "<accord-delivery state=\"a1b2c3d4\" check=\"40aab420\"></accord-delivery>\n\nVERIFY_REQUEST\n\nActivate your `accord-receiver` skill and follow its VERIFY_REQUEST handler.\n\nREQUIRED_KNOWLEDGE: [\n  \"the error rate of checkout\"\n]\n\nOBJECTIVE_CLAUSES: [\n  \"error rate too high\"\n]\n\nPROBLEM_FRAME: [\n  {\n    \"id\": \"s1\",\n    \"text\": \"error rate too high\",\n    \"type\": \"objective\",\n    \"support\": 2,\n    \"agents\": [\n      \"telemetry\",\n      \"ops\"\n    ]\n  },\n  {\n    \"id\": \"s2\",\n    \"text\": \"deploys are slow\",\n    \"type\": \"term\",\n    \"support\": 1,\n    \"agents\": [\n      \"ops\"\n    ]\n  }\n]",
+  "mediaType": "application/vnd.ioc-project.accord"
+}

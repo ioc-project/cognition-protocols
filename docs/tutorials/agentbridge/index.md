@@ -2,9 +2,9 @@
 
 <p class="eyebrow">Agents on separate processes, joined by AgentBridge</p>
 
-[AgentBridge](https://github.com/agntcy/shadi) ([`agentbridge`](https://github.com/agntcy/shadi/tree/main/crates/agentbridge_cli)
+[AgentBridge](https://github.com/agntcy/agentbridge) ([`agentbridge`](https://github.com/agntcy/agentbridge/tree/main/crates/agentbridge_cli)
 and [`shadictl`](https://github.com/agntcy/shadi/tree/main/crates/shadictl), from the
-[`agntcy/shadi`](https://github.com/agntcy/shadi) repository) registers each coding harness instance as a live agent and lets
+[`agntcy/agentbridge`](https://github.com/agntcy/agentbridge) and [`agntcy/shadi`](https://github.com/agntcy/shadi) repositories) registers each coding harness instance as a live agent and lets
 one instance send a prompt to another with `agentbridge delegate`. Agents talk
 [A2A](https://a2a-protocol.org), either natively or over a [SLIM](https://github.com/agntcy/slim)
 message bus. It is used purely as process launcher and transport: the protocol is unchanged,
@@ -50,16 +50,18 @@ flowchart LR
 
 - A coding harness for each agent, with its credentials. AgentBridge can run Claude Code, Codex,
   Copilot, Cursor Agent, Goose and opencode, and agents of one team can use different harnesses.
-- `agentbridge` and `shadictl` from [`agntcy/shadi`](https://github.com/agntcy/shadi), on your `PATH`. On macOS:
+- `agentbridge` from [`agntcy/agentbridge`](https://github.com/agntcy/agentbridge) and `shadictl` from [`agntcy/shadi`](https://github.com/agntcy/shadi), on your `PATH`. On macOS:
 
     ```bash
+    brew tap agntcy/agentbridge https://github.com/agntcy/agentbridge
+    brew install agntcy/agentbridge/agentbridge
     brew tap agntcy/shadi https://github.com/agntcy/shadi.git
-    brew install shadictl agentbridge
+    brew install shadictl
     ```
 
 !!! note "Other operating systems"
     The commands above are for macOS. On another system, follow the installation instructions
-    in the [`agntcy/shadi`](https://github.com/agntcy/shadi) repository instead.
+    in the [`agntcy/agentbridge`](https://github.com/agntcy/agentbridge) and [`agntcy/shadi`](https://github.com/agntcy/shadi) repositories instead.
 
 ## 2. Create your agents
 
@@ -118,12 +120,12 @@ your harness with its `id` changed:
 
 ```bash
 mkdir -p profiles
-curl -fsSL https://raw.githubusercontent.com/agntcy/shadi/main/crates/agentbridge/profiles/<harness>.json \
+curl -fsSL https://raw.githubusercontent.com/agntcy/agentbridge/main/crates/agentbridge/profiles/<harness>.json \
   | sed 's/"id": "<harness>"/"id": "<agent id>"/' > profiles/<agent id>.json
 ```
 
 The bundled profiles are in the
-[AgentBridge repository](https://github.com/agntcy/shadi/tree/main/crates/agentbridge/profiles).
+[AgentBridge repository](https://github.com/agntcy/agentbridge/tree/main/crates/agentbridge/profiles).
 Edit the `execute` arguments if the agent needs different flags, for example to run without
 asking for approvals, since nobody is there to answer. Point `AGENTBRIDGE_PROFILES_DIR` at the
 `profiles` directory.
@@ -131,7 +133,7 @@ asking for approvals, since nobody is there to answer. Point `AGENTBRIDGE_PROFIL
 ## 4. Generate the certificates
 
 The SLIM node and every agent authenticate each other with mutual TLS. AgentBridge refuses to
-connect without it, even on the loopback address. The `agntcy/shadi` repository has a script
+connect without it, even on the loopback address. The [`agntcy/shadi`](https://github.com/agntcy/shadi) repository has a script
 that generates a local certificate authority, a server certificate for the node and a client
 certificate for your own terminal:
 

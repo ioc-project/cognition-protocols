@@ -136,16 +136,35 @@ def test_the_bar_is_the_shape_not_how_much_the_reply_says():
     assert refused["ok"] is False and "none of the agent-card fields" in refused["error"]
 
 
-def test_today_only_the_step_by_step_path_admits_it_could_not_test_coverage():
-    """Recorded, not endorsed. Both paths need --required-knowledge and --objective-clauses: without the first the
-    knowledge universe collapses to whatever specialists happened to report, so no gap can exist; without the second
-    no proposed check covers a clause, so all are dropped. `verify` says so, recording a `coverage_untested` defect.
-    The `handle` path runs the same merge inline and never sets it, so the path the skill recommends locks the
-    degraded contract silently — and an empty objective then reads the same as a session with nothing to verify.
+def test_a_frame_reply_names_its_agent():
+    """FRAME needs the `agent` the way CONVENE and VERIFY do. Without it the atoms are kept under nobody, and each of them counts
+    as one more agent in the support of the atom it joins."""
+    run = driver.Run("test-frame-agent")
+    d = driver.data(run.initiator(["init", *scenarios.init_args()]))
+    answer = scenarios.pol(["telemetry", "database"])
+    for agent, message in d["messages"].items():
+        d = driver.data(run.initiator(["handle", "--agent", agent, "--reply", answer(agent, "convene", message)]))
+    assert d["phase"] == "frame_0"
+    delivery = d["messages"]["telemetry"].split("\n", 1)[0]
+
+    def send(body):
+        return json.loads(run.initiator(["handle", "--agent", "telemetry", "--reply", f"{delivery}\n\n{body}"]).stdout)
+
+    atoms = '"atoms": [{"text": "checkout error rate rose", "type": "objective"}]'
+    refused = send("{" + atoms + "}")
+    assert refused["ok"] is False and "names no agent" in refused["error"] and "FRAME needs an `agent`" in refused["error"]
+    assert send('{"agent": "telemetry", ' + atoms + "}")["ok"] is True
+
+
+def test_both_paths_admit_it_could_not_test_coverage():
+    """Both paths need --required-knowledge and --objective-clauses: without the first the knowledge universe collapses to
+    whatever specialists happened to report, so no gap can exist; without the second no proposed check covers a clause, so
+    all are dropped. `verify` and `handle` both say so, recording a `coverage_untested` defect for each argument missing — an
+    empty objective would otherwise read the same as a session with nothing to verify.
     """
     self_driven = driver.contract_of(scenarios.split_term_triggers_clarify())
     assert self_driven["verifiable_objective"] == {"owners": {}, "uncovered": [], "checks": []}
-    assert not [d for d in self_driven["flagged_items"] if "coverage_untested" in d], "the omission is not reported"
+    assert len([d for d in self_driven["flagged_items"] if "coverage_untested" in d]) == 2, "the omission is reported, twice"
 
     bare = driver.Run("test-bare-verify")
     bare.initiator(["init", "--specialists", "telemetry,database", "--key-terms", scenarios.TERMS,
@@ -155,7 +174,7 @@ def test_today_only_the_step_by_step_path_admits_it_could_not_test_coverage():
                                            "checks": [{"criterion": "error rate below 0.01", "covers": []}]})]))
     locked = json.loads(bare.initiator(["lock"]).stdout)["data"]
     stated = [d for d in locked["flagged_items"] if "coverage_untested" in d]
-    assert len(stated) == 2, "the same omission, named twice, on the path that bothers to check"
+    assert len(stated) == 2, "the same omission, named twice, as on the self-driven path"
 
     supplied = driver.contract_of(scenarios.step_by_step_phase_commands())["verifiable_objective"]
     assert supplied["checks"], "the step-by-step path should keep checks that cover a clause"

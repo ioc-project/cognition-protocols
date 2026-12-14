@@ -3,21 +3,54 @@
 
 [package]
 name = "ioc-concord"
-version = "0.1.0"
-edition = "2021"
+version = "0.3.0"
+edition.workspace = true
 rust-version = "1.89"
 description = "CONCORD protocol library."
-license = "Apache-2.0"
+license.workspace = true
 readme = "README.md"
-repository = "https://github.com/ioc-project/cognition-protocols"
+repository.workspace = true
 keywords = ["concord", "multi-agent", "negotiation", "protocol"]
 categories = ["algorithms"]
 
+[lib]
+# `cdylib` is for the Python wheel (feature `uniffi`), but Cargo cannot gate a crate type on a feature: building this crate always makes it.
+# It is not built when the crate is a dependency of another.
+crate-type = ["lib", "cdylib"]
+
+[features]
+# The API for other languages (Python, Go, JavaScript, ...), through UniFFI: module `ffi`. Without it this is a plain Rust crate.
+uniffi = ["dep:uniffi"]
+# The commands `ioc-concord-initiator` and `ioc-concord-receiver` as library functions (module `cli`): what the CONCORD skills run, with their arguments, their output and
+# the state they keep. The bindings (feature `uniffi`) export it as `cli_initiator` and `cli_receiver`.
+cli = ["dep:libc"]
+# The `uniffi-bindgen` binary, at the version of UniFFI the library is built with, to generate the bindings.
+uniffi-cli = ["uniffi", "uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["uniffi-cli"]
+
 [dependencies]
 indexmap = { version = "2", features = ["serde"] }
-regex = "1"
+# What the protocol libraries share: the message format (text, XML, the check) and the state storage. The version is for crates.io.
+ioc-protocol = { version = "0.1.0", path = "../ioc-protocol-rs" }
+# Without the other speed features, for size. `perf-dfa` stays: the size limit of a pattern (schema.rs) counts the lazy DFA of the regex too, so
+# which patterns are refused depends on it.
+regex = { version = "1", default-features = false, features = ["std", "unicode", "perf-dfa"] }
 roxmltree = "0.20"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
-sha2 = "0.10"
+# `float_roundtrip`: a number read from a state file is exactly the number written (the default parser can be one unit of the last place off,
+# and on some targets it is: a timer of a state would change at each save)
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 uuid = { version = "1", features = ["v4"] }
+uniffi = { version = "0.31", optional = true }
+
+# The local time of the `WAKE` lines of the command (feature `cli`).
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2", optional = true }
+
+[dev-dependencies]
+# the tests compute the check of a document themselves
+sha2 = "0.10"

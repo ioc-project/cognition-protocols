@@ -246,6 +246,21 @@ def record_glossary(st: dict, terms: list[tuple[str, str, str]]) -> tuple[list[d
     return entries, ambiguous
 
 
+def coverage_warnings(required: list[str], clauses: list[str]) -> list[str]:
+    """What VERIFY could not test, for the contract.
+
+    Without the required-knowledge universe the knowledge map collapses to what the specialists happened to report, so every item is
+    held by definition and no knowledge gap can ever appear. Falling back is still useful, but the contract has to say the coverage was
+    never actually tested. Without the objective clauses no proposed check covers a clause, so none can be unverifiable.
+    """
+    warnings = []
+    if not required:
+        warnings.append("coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be detected")
+    if not clauses:
+        warnings.append("coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be detected")
+    return warnings
+
+
 def record_verify(st: dict, raw: list, required: list[str], clauses: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     """VERIFY: who owns which knowledge item, and which checks discharge the objective. -> (covers, universe).
 
@@ -253,6 +268,7 @@ def record_verify(st: dict, raw: list, required: list[str], clauses: list[str]) 
     case no gap can ever appear: say so in `coverage_warnings` before locking.
     """
     covers, checks_raw, all_holds = ingest_verify(raw)
+    st["coverage_warnings"] = coverage_warnings(required, clauses)
     universe = required or all_holds
     st["owned"], st["uncovered"] = assign_holdings(universe, covers)
     st["checks"] = assign_checks(checks_raw, clauses)

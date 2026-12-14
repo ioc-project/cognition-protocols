@@ -928,3 +928,108 @@ fn a_saved_state_that_cannot_be_read_is_an_error_and_never_a_fresh_start() {
     // nothing saved: a fresh start
     assert!(Agent::builder("cost").store(MemoryStore::new()).build().unwrap().status(None).is_none());
 }
+
+// --- the run is active ------------------------------------------------------------
+//
+// The A2A binding forbids a participant to move its task to a terminal state while a run is active: from accepting the init until it has
+// its outcome and, unless it is the reporter, holds the reporter's result. An aborted or cancelled run ends at once.
+
+#[test]
+fn a_run_is_active_from_the_init_until_the_outcome_and_the_result_are_held() {
+    let mut net = Net::new(&["cost", "security"]);
+    assert!(!net.a("cost").is_active() && !net.a("security").is_active(), "before the init");
+    net.start(init_doc());
+    assert!(net.a("cost").is_active() && net.a("security").is_active(), "after accepting the init");
+    net.answer_init("cost");
+    net.answer_init("security");
+    assert!(net.a("cost").is_active() && net.a("security").is_active(), "while scores are owed");
+    net.answer_score("cost", &[("seed-security", 70.0)]);
+    // security has scored last: it has its outcome, and it does not hold the result of cost, the reporter, yet
+    net.answer_score("security", &[("seed-cost", 75.0)]);
+    assert!(!net.a("cost").is_active(), "the reporter has its outcome and has sent its result");
+    assert!(!net.a("security").is_active(), "the result has reached security in the broadcast");
+}
+
+#[test]
+fn a_non_reporter_with_its_outcome_stays_active_until_the_result_arrives() {
+    let mut net = after_inits();
+    let sec = net.a("security");
+    let _ = sec.receive(&score_doc("cost", &[("seed-security", 70.0, "r")], None), None).unwrap();
+    let _ = sec.submit_score(RUN, &[sc("seed-cost", 75.0, "r")], None).unwrap();
+    assert_eq!(sec.status(None).unwrap().outcome, Some(Outcome::Success));
+    assert!(sec.is_active(), "it has its outcome, not the result");
+    let _ = sec.receive(&build_result("cost", RUN, Outcome::Success, "seed-cost", None).unwrap(), None).unwrap();
+    assert!(!sec.is_active());
+}
+
+#[test]
+fn a_result_that_arrives_before_the_outcome_does_not_end_the_run() {
+    let mut net = after_inits();
+    let sec = net.a("security");
+    let _ = sec.receive(&build_result("cost", RUN, Outcome::Success, "seed-cost", None).unwrap(), None).unwrap();
+    assert!(sec.is_active(), "it holds the result, not its outcome");
+    let _ = sec.receive(&score_doc("cost", &[("seed-security", 70.0, "r")], None), None).unwrap();
+    let _ = sec.submit_score(RUN, &[sc("seed-cost", 75.0, "r")], None).unwrap();
+    assert!(!sec.is_active());
+}
+
+#[test]
+fn a_cancelled_run_is_not_active_at_once() {
+    let mut net = after_inits();
+    assert!(net.a("security").is_active());
+    let cancel = ioc_concord::wire::build_cancel("cost", RUN, "missing-agent", None, Some("security"), None).unwrap();
+    let step = net.a("security").receive(&cancel, None).unwrap();
+    assert_eq!(names(&step)[0], "aborted", "{:?}", step.events);
+    assert_eq!(net.a("security").status(None).unwrap().status, RunStatus::Aborted);
+    assert!(!net.a("security").is_active());
+    assert!(step.send.iter().all(|t| t.starts_with("<concord-cancel")), "all it sends is its own cancel");
+}
+
+#[test]
+fn a_run_that_aborts_on_its_own_is_not_active_at_once() {
+    let mut net = Net::new(&["cost", "security", "legal"]);
+    net.start(Init { participants: vec!["cost", "security", "legal"], ..Init::default() }.doc());
+    net.answer_init("cost");
+    net.answer_init("security");
+    assert!(net.a("cost").is_active(), "legal has not answered, and the timers are running");
+    // legal never answers: after its retries, cost gives up
+    for now in [301.0, 602.0, 903.0, 1204.0, 1505.0] {
+        let _ = net.a("cost").tick(Some(now)).unwrap();
+    }
+    assert_eq!(net.a("cost").status(None).unwrap().status, RunStatus::Aborted);
+    assert!(!net.a("cost").is_active());
+}
+
+#[test]
+fn a_run_that_has_ended_stays_not_active_when_an_old_message_arrives() {
+    let mut net = happy();
+    assert!(!net.a("security").is_active());
+    let _ = net.a("security").receive(&score_doc("cost", &[("seed-security", 70.0, "r")], None), None).unwrap();
+    assert!(!net.a("security").is_active());
+}
+
+// --- an agent ignores its own messages --------------------------------------------
+
+#[test]
+fn an_agent_that_gets_its_own_message_back_does_nothing() {
+    let store = MemoryStore::new();
+    let mut a = Agent::builder("cost").store(store.clone()).uuid_fn(uuids("cccccccc")).build().unwrap();
+    let step = a.receive(&init_doc(), None).unwrap();
+    assert_eq!(names(&step), ["joined"]);
+    // its own init reply and its own score, as a broadcast channel echoes them
+    let mut own = a.submit_init_reply(RUN, 0, 100, "plan of cost", "because", 80, "I like it", None).unwrap().send;
+    assert_eq!(own.len(), 1);
+    let _ = a.receive(&reply_doc("security", REPLY_UID), None).unwrap();
+    own.extend(a.submit_score(RUN, &[sc("seed-security", 70.0, "r")], None).unwrap().send);
+    assert_eq!(own.len(), 2, "an init reply and a score");
+
+    let (state, due, status, report) = (store.load().unwrap(), a.due(), a.status(None), a.report(None));
+    for text in &own {
+        let step = a.receive(text, None).unwrap();
+        assert_eq!(reason(&step), "own message", "{text}");
+        assert_eq!(step.events.len(), 1);
+        assert!(step.send.is_empty() && step.forward.is_empty() && step.accepted.is_empty(), "nothing to send");
+    }
+    assert_eq!(store.load().unwrap(), state, "the saved state is as it was");
+    assert_eq!((a.due(), a.status(None), a.report(None)), (due, status, report));
+}

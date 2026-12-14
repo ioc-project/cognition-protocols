@@ -148,6 +148,8 @@ def validate_reply(st: dict, phase: str, agent: str, reply: str) -> None:
         if not any(k in body for k in card_keys):
             refuse("carries none of the agent-card fields")
     elif kind == "frame":
+        if not named:
+            refuse("names no agent")
         if not isinstance(body.get("atoms"), list):
             refuse("carries no `atoms` list")
     elif kind in ("ground", "clarify"):

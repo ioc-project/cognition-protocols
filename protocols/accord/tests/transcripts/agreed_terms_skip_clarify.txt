@@ -501,7 +501,11 @@ out|         "owners": {},
 out|         "uncovered": [],
 out|         "checks": []
 out|       },
-out|       "flagged_items": []
+out|       "flagged_items": [
+out|         "coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be detected",
+out|         "coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be ⏎
+out| detected"
+out|       ]
 out|     },
 out|     "gaps": []
 out|   }

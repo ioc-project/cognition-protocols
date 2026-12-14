@@ -1,0 +1,16 @@
+{
+  "id": "accord-specialist",
+  "name": "ACCORD Specialist",
+  "description": "Accepts ACCORD intent-alignment requests as a specialist. Handles CONVENE, FRAME, GROUND, CLARIFY, VERIFY and EXECUTION requests, returning the contribution each phase specifies.",
+  "tags": [
+    "accord",
+    "intent-alignment",
+    "shared-model"
+  ],
+  "inputModes": [
+    "application/vnd.ioc-project.accord"
+  ],
+  "outputModes": [
+    "application/vnd.ioc-project.accord"
+  ]
+}

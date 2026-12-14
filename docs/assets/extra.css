@@ -530,3 +530,17 @@ a.ioc-parent-link:hover { opacity: 1; }
 .ioc-option.muted { opacity: .4; }
 .ioc-option.muted label { cursor: default; }
 
+/* --------------------------------------------------------------------------
+   CONCORD protocol animation iframes — 16:9, full content width.
+   -------------------------------------------------------------------------- */
+.concord-anim-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 360px;
+  border: 1px solid var(--ioc-brd-22);
+  border-radius: 8px;
+  display: block;
+  margin: 1em 0 1.6em;
+  overflow: hidden;
+}
+

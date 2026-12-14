@@ -4,20 +4,14 @@ Skills (`skills/`) and metrics (`mce-metrics/`) for the CONCORD protocol.
 
 ## Shared code
 
-The protocol's code lives in the [`ioc-concord`](../../packages/ioc-concord) library (`packages/ioc-concord`). What the two skills
-have in common on top of it, the command line (the lock, the output, and the commands `receive`, `tick`, `wait` and `report`), lives in
-[`cli/`](cli). A skill must stay self-contained, so each of `concord_initiator.py` and `concord_receiver.py` is generated from three
-parts:
+The protocol's code lives in the Rust crate [`ioc-concord-rs`](../../packages/ioc-concord-rs), which has an API for other languages
+(feature `uniffi`). The Python package [`ioc-concord`](../../packages/ioc-concord-python) is built on it, and carries the commands the
+skills run: `uvx --from ioc-concord ioc-concord-initiator ...` and `uvx --from ioc-concord ioc-concord-receiver ...`.
+A skill is its `SKILL.md` and nothing else: it needs `uv` and nothing installed beforehand.
 
-1. a copy of the library modules it uses, between `BUNDLED ioc_concord` markers. The copy is of the library revision that is pinned in
-   [`tools/bundle.toml`](../../tools/bundle.toml), not of the files on disk, and only the code the script reaches is copied;
-2. a copy of the shared command line, between `BUNDLED concord_cli` markers (always of the files on disk, since it is hand-written here);
-3. the script's own commands, written in the script file: `start` and `forward` for the initiator, `answer`, `task` and `status` for the
-   receiver.
+`just test-concord` runs the tests of the crate (`packages/ioc-concord-rs/tests/cli.rs` tests each command), of the Python package
+(`packages/ioc-concord-python/tests`) and of the commands of its wheel against the transcripts in [`tests/`](tests).
 
-Edit the library or the command line, run `just sync`, commit the source and the scripts. CI runs `just check-sync` and fails if a
-script has drifted. To adopt a newer library, change the pin and run `just sync` (see [`tools/bundle.py`](../../tools/bundle.py)).
-
-`just test-concord` runs all of it: the bundler's tests, the library's tests (against the library and against its bundle), the shared
-command line's tests ([`cli/tests`](cli/tests)) and the script tests ([`tests/`](tests), which also run the files of
-[`spec/fixtures`](spec/fixtures) through the scripts).
+[`tests/`](tests) holds the transcripts recorded with the Python skill scripts that came before the command, and their tests: they are the
+specification of the command, which must print what the scripts printed. `just test-transcripts` runs them with the command of the wheel,
+and the crate replays the transcripts through its own function (`packages/ioc-concord-rs/tests/transcripts.rs`).

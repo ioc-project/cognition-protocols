@@ -1,0 +1,4 @@
+{
+  "text": "<accord-delivery state=\"a1b2c3d4\" check=\"d1eba871\"></accord-delivery>\n\nCONVENE_REQUEST\n\nActivate your `accord-receiver` skill and follow its CONVENE_REQUEST handler.\n\nTASK: cut the error rate of checkout\n\nSPECIALISTS: telemetry, ops",
+  "mediaType": "application/vnd.ioc-project.accord"
+}

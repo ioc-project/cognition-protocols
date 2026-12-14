@@ -1,0 +1,4 @@
+{
+  "text": "<accord-delivery state=\"a1b2c3d4\" check=\"2eb4393a\"></accord-delivery>\n\n{\"agent\":\"telemetry\",\"atoms\":[{\"text\":\"error rate too high\",\"type\":\"objective\"}]}",
+  "mediaType": "application/vnd.ioc-project.accord"
+}

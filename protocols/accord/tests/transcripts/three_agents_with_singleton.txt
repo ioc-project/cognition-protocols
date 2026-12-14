@@ -942,7 +942,10 @@ out|         "uncovered": [],
 out|         "checks": []
 out|       },
 out|       "flagged_items": [
-out|         "ambiguous_term: error_rate"
+out|         "ambiguous_term: error_rate",
+out|         "coverage_untested: verify ran without --required-knowledge, so knowledge gaps could not be detected",
+out|         "coverage_untested: verify ran without --objective-clauses, so unverifiable objectives could not be ⏎
+out| detected"
 out|       ]
 out|     },
 out|     "gaps": []

@@ -7,7 +7,7 @@
   },
   "entries": [
     {
-      "identifier": "urn:air:ioc-project:skill:accord-receiver",
+      "identifier": "urn:air:ioc-project.github.io:accord-receiver:skill",
       "displayName": "accord-receiver",
       "version": "0.1.0",
       "type": "application/agent-skills+zip",
@@ -20,7 +20,7 @@
       "updatedAt": "2026-10-23T14:36:31Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:accord-initiator",
+      "identifier": "urn:air:ioc-project.github.io:accord-initiator:skill",
       "displayName": "accord-initiator",
       "version": "0.1.0",
       "type": "application/agent-skills+zip",
@@ -33,7 +33,7 @@
       "updatedAt": "2026-10-23T14:36:31Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:concord-receiver",
+      "identifier": "urn:air:ioc-project.github.io:concord-receiver:skill",
       "displayName": "concord-receiver",
       "version": "0.1.0",
       "type": "application/agent-skills+zip",
@@ -46,7 +46,7 @@
       "updatedAt": "2026-10-23T14:36:31Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:concord-initiator",
+      "identifier": "urn:air:ioc-project.github.io:concord-initiator:skill",
       "displayName": "concord-initiator",
       "version": "0.1.0",
       "type": "application/agent-skills+zip",
@@ -59,7 +59,7 @@
       "updatedAt": "2026-10-23T14:36:30Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:concord-receiver",
+      "identifier": "urn:air:ioc-project.github.io:concord-receiver:skill",
       "displayName": "concord-receiver",
       "version": "0.2.0",
       "type": "application/agent-skills+zip",
@@ -72,7 +72,7 @@
       "updatedAt": "2026-11-05T17:04:32Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:concord-initiator",
+      "identifier": "urn:air:ioc-project.github.io:concord-initiator:skill",
       "displayName": "concord-initiator",
       "version": "0.2.0",
       "type": "application/agent-skills+zip",
@@ -85,7 +85,7 @@
       "updatedAt": "2026-11-05T17:04:33Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:accord-initiator",
+      "identifier": "urn:air:ioc-project.github.io:accord-initiator:skill",
       "displayName": "accord-initiator",
       "version": "0.1.1",
       "type": "application/agent-skills+zip",
@@ -98,7 +98,7 @@
       "updatedAt": "2026-11-09T11:18:15Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:accord-initiator",
+      "identifier": "urn:air:ioc-project.github.io:accord-initiator:skill",
       "displayName": "accord-initiator",
       "version": "0.1.2",
       "type": "application/agent-skills+zip",
@@ -111,7 +111,7 @@
       "updatedAt": "2026-11-12T10:28:36Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:accord-receiver",
+      "identifier": "urn:air:ioc-project.github.io:accord-receiver:skill",
       "displayName": "accord-receiver",
       "version": "0.1.1",
       "type": "application/agent-skills+zip",
@@ -124,7 +124,7 @@
       "updatedAt": "2026-11-12T10:28:35Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:concord-receiver",
+      "identifier": "urn:air:ioc-project.github.io:concord-receiver:skill",
       "displayName": "concord-receiver",
       "version": "0.3.0",
       "type": "application/agent-skills+zip",
@@ -137,7 +137,7 @@
       "updatedAt": "2026-11-27T08:59:16Z"
     },
     {
-      "identifier": "urn:air:ioc-project:skill:concord-initiator",
+      "identifier": "urn:air:ioc-project.github.io:concord-initiator:skill",
       "displayName": "concord-initiator",
       "version": "0.3.0",
       "type": "application/agent-skills+zip",
