@@ -15,6 +15,9 @@ from typing import Any, Iterator
 LOCKED_STATUS = "INTENT-LOCKED"
 MARKER = "LOCKED_INTENT_CONTRACT"
 INITIATOR_SKILL = "l9-accord-initiator"
+# The same skill, as installed without the ``l9-`` prefix.
+INITIATOR_SKILLS = (INITIATOR_SKILL, "accord-initiator")
+INITIATOR_SCRIPT = "accord_initiator.py"
 PHASES = ("init", "roster", "frame", "glossary", "verify")
 GLOSSARY_STATUSES = frozenset({"agreed", "flagged"})
 REQUIRED_TOP_LEVEL = (

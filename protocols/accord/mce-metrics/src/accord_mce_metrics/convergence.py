@@ -32,6 +32,40 @@ class Contracts:
     phases: set[str] = field(default_factory=set)  # phase scripts it then ran
 
 
+# Tools that load a skill: the name is under ``name`` (``activate_skill``, ``read_skill``) or ``skill``
+# (Claude Code's ``Skill``, ``run_skill_script``).
+_LOAD_TOOLS = frozenset({"activate_skill", "read_skill", "Skill"})
+_SHELL_TOOLS = frozenset({"Bash", "bash", "shell", "exec", "exec_command"})
+# What a shell command ran of the initiator: the arguments of the script, up to the end of the command.
+_SCRIPT_CALL = re.compile(
+    r"skills/(?:" + "|".join(map(re.escape, C.INITIATOR_SKILLS)) + r")/scripts/" + re.escape(C.INITIATOR_SCRIPT)
+    + r"""((?:[ \t]+[^\s;&|"'\\]+)*)"""
+)
+
+
+def _script_phase(arguments: str) -> str | None:
+    """The phase of ``accord_initiator.py [--state FILE] <phase> ...``: the first word that is not an option's value."""
+    words = arguments.split()
+    i = 0
+    while i < len(words):
+        if words[i].startswith("-"):
+            i += 1 if "=" in words[i] or i + 1 >= len(words) or words[i + 1].startswith("-") else 2
+            continue
+        return words[i] if words[i] in C.PHASES else None
+    return None
+
+
+def _note_shell_script(args: Any, found: "Contracts") -> None:
+    """A harness without ``run_skill_script`` (Claude Code, Codex) runs the initiator's script from a shell."""
+    # ``command`` / ``cmd`` as the tool took it, or ``full_command`` among the parameters Claude Code logs.
+    text = " ".join(v for v in args.values() if isinstance(v, str)) if isinstance(args, dict) else str(args or "")
+    for match in _SCRIPT_CALL.finditer(text):
+        found.activated = True
+        phase = _script_phase(match.group(1))
+        if phase:
+            found.phases.add(phase)
+
+
 def _note_activation(span: dict[str, Any], found: Contracts) -> None:
     """Record that the protocol ran, and how far it got.
 
@@ -40,10 +74,13 @@ def _note_activation(span: dict[str, Any], found: Contracts) -> None:
     """
     args = tool_arguments(span)
     name = tool_name(span)
+    if name in _SHELL_TOOLS:
+        _note_shell_script(args, found)
+        return
     if isinstance(args, dict):
-        if name == "activate_skill" and args.get("name") == C.INITIATOR_SKILL:
+        if name in _LOAD_TOOLS and (args.get("name") or args.get("skill")) in C.INITIATOR_SKILLS:
             found.activated = True
-        elif name == "run_skill_script" and args.get("skill") == C.INITIATOR_SKILL:
+        elif name == "run_skill_script" and args.get("skill") in C.INITIATOR_SKILLS:
             found.activated = True
             phase_args = args.get("args")
             if isinstance(phase_args, list) and phase_args and phase_args[0] in C.PHASES:
@@ -51,7 +88,7 @@ def _note_activation(span: dict[str, Any], found: Contracts) -> None:
         return
     # Arguments that did not decode: fall back to the raw text.
     text = str(args or "")
-    if C.INITIATOR_SKILL in text and name in ("activate_skill", "run_skill_script"):
+    if any(skill in text for skill in C.INITIATOR_SKILLS) and name in (*_LOAD_TOOLS, "run_skill_script"):
         found.activated = True
         match = _PHASE_IN_TEXT.search(text)
         if name == "run_skill_script" and match and match.group(1) in C.PHASES:
