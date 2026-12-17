@@ -29,7 +29,8 @@ def ordered(spans: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
 
 
 def tool_name(span: dict[str, Any]) -> str:
-    return str(span.get("toolName") or span.get("name") or "")
+    """The tool's own name: the normalizer labels harness tools ``Skill [harness:tool]``."""
+    return str(span.get("toolName") or span.get("name") or "").split(" [", 1)[0].strip()
 
 
 def tool_arguments(span: dict[str, Any]) -> Any:

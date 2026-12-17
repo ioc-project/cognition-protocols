@@ -21,8 +21,8 @@ from .spans import decode, ordered, tool_arguments, tool_name, tool_output
 logger = logging.getLogger(__name__)
 
 _HEAD, _TAIL = 160, 80
-_ACCORD_TOOLS = frozenset({"activate_skill", "run_skill_script", "accord_merge"})
-_NEEDLES = (C.INITIATOR_SKILL, C.MARKER, C.LOCKED_STATUS, "locked_intent_contract")
+_ACCORD_TOOLS = frozenset({"activate_skill", "read_skill", "Skill", "run_skill_script", "accord_merge"})
+_NEEDLES = (*C.INITIATOR_SKILLS, C.INITIATOR_SCRIPT, C.MARKER, C.LOCKED_STATUS, "locked_intent_contract")
 
 
 def preview(value: Any) -> str:
