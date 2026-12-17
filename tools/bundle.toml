@@ -1,0 +1,13 @@
+# Which modules of a library are bundled into which self-contained scripts. Read by tools/bundle.py.
+# A library is pinned to a git revision (`ref`: a commit id or a tag, on main): the scripts carry that version of it, so the library
+# can change without them. To adopt a newer library: change `ref` (and `modules` if the library's modules changed), run `just sync`,
+# update the skill, and let CI run `just check-sync`. `just sync --ref worktree` tries a library that is not committed yet.
+
+[[library]]
+name = "ioc_accord"
+path = "packages/ioc-accord"
+# No `ref` yet: the scripts carry the library as it is on disk, until a release of it is on main to pin them to.
+
+[[library.target]]
+file = "protocols/accord/skills/accord-initiator/scripts/accord_initiator.py"
+modules = ["errors", "similarity", "ingest", "engine", "wire", "state", "store", "flow"]

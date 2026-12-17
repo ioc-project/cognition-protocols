@@ -19,6 +19,19 @@ clean:
 run:
     {{mkdocs}} serve
 
+# Copy the library, at the revision it is pinned to in tools/bundle.toml, into the scripts that bundle it
+# (`just sync --ref worktree` bundles the files on disk instead of the pinned revision, to try a library that is not committed yet)
+sync *args:
+    python3 tools/bundle.py {{args}}
+
+# Fail if a script differs from the library revision it is pinned to
+check-sync *args:
+    python3 tools/bundle.py --check {{args}}
+
+# Test the bundler itself
+test-bundler:
+    uv run --no-project --with pytest python -m pytest tools -q -p no:cacheprovider
+
 rust := "packages/ioc-concord-rs"
 python := "packages/ioc-concord-python"
 
@@ -92,6 +105,13 @@ test-transcripts: _one-wheel
 # Test the ioc-concord library: the Rust crate, the Python package built from it, and its command against the transcripts of the scripts
 test-concord: rust-test wheel wheel-test wheel-smoke test-transcripts
 
-# Run the ACCORD tests: the initiator script, against the recorded transcripts
-test-accord:
+# Test the ioc-accord library as it is on disk, as imported and as bundled
+test-accord-lib:
+    uv run --directory packages/ioc-accord pytest -q -p no:cacheprovider
+
+# Test the ACCORD skill scripts as they are checked in, against the recorded transcripts
+test-accord-scripts:
     uv run --no-project --with pytest python -m pytest protocols/accord/tests -q -p no:cacheprovider
+
+# Run all the ACCORD tests (not the sync check: that is `just check-sync`)
+test-accord: test-bundler test-accord-lib test-accord-scripts
