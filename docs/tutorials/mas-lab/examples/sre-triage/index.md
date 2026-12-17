@@ -96,7 +96,7 @@ export LLM_MODEL_NAME=...                           # model name, as the endpoin
 
 ### 2. Create the project directory
 
-Create the directory, and check out MAS Lab (main branch) and the dataset (at a fixed commit) in
+Create the directory, and check out the latest release of MAS Lab and the dataset (at a fixed commit) in
 it. The dataset also holds large recorded runs, under `labs/cognitive-protocols/traces`, which are not
 needed to run the lab: `GIT_LFS_SKIP_SMUDGE=1` keeps them from being downloaded.
 
@@ -105,7 +105,9 @@ mkdir -p ~/mas-lab-sre-triage && cd ~/mas-lab-sre-triage
 
 LAB_COMMIT=1208a077c7c682f8e484127f298ea52f8fe8e63a
 
-git clone --quiet https://github.com/outshift-open/mas-lab
+# latest MAS Lab release tag (tags like v0.2.0)
+MAS_LAB_TAG=$(git ls-remote --tags --refs --sort=-v:refname https://github.com/outshift-open/mas-lab 'v*' | head -n1 | sed 's|.*refs/tags/||')
+git clone --quiet --branch $MAS_LAB_TAG https://github.com/outshift-open/mas-lab
 
 GIT_LFS_SKIP_SMUDGE=1 git clone --quiet https://huggingface.co/datasets/ioc-project/ioc-eval-labs
 git -C ioc-eval-labs checkout --quiet $LAB_COMMIT
